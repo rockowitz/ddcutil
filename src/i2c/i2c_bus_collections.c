@@ -920,9 +920,10 @@ void extended_bus_detection() {
 
 /** Detects the I2C buses and checks each for a display, if not already done.
  *
- *  If #all_i2c_buses is empty, scans the buses using i2c_detect_buses0() and
- *  moves the resulting #I2C_Bus_Info records into #all_i2c_buses.  If
- *  #all_i2c_buses already has entries, nothing is rescanned.
+ *  Global #all_i2c_buses must already exist.  If it is empty, this function
+ *  scans the buses using i2c_detect_buses0() and moves the resulting 
+ *  #I2C_Bus_Info records into #all_i2c_buses.  If #all_i2c_buses already has
+ *  entries, nothing is rescanned.
  *
  *  When MAINTAINED_CONNECTOR_ARRAY is defined, a scan is followed by
  *  extended_bus_detection() to fill in the bus numbers of DRM connectors
