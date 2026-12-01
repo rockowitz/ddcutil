@@ -333,7 +333,8 @@ usb_is_ignored_vid_pid(uint16_t vid, uint16_t pid) {
    bool debug = false;
    Vid_Pid_Value v = VID_PID_VALUE(vid,pid);
    bool result = usb_is_ignored_vid_pid_value(v);
-   DBGTRC_EXECUTED(debug, TRACE_GROUP, "vid=0x%04x, pid=0x%04x, returning: %s", vid, pid, result);
+   DBGTRC_EXECUTED(debug, TRACE_GROUP,
+         "vid=0x%04x, pid=0x%04x, returning: %s", vid, pid, SBOOL(result));
    return result;
 }
 
