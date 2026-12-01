@@ -25,9 +25,11 @@ minor bug fixes for specific situations.
   block#) responsive" now reports whether that write succeeded.  If the EDID
   was obtained from sysfs, no write was tried made and the line reports
   Not Set.  Issue #626.
-- Restrict the use of combined I2C_RDWR transaction when reading the EDID. 
-  Incurs severe performance problems with driver amdgpu when trying to read EDID 
-  from /dev/i2c devices that have none. Issue #634.
+- Use a combined I2C_RDWR transaction to read the EDID when it is safe to
+  do so.  Trying to read the EDID with amdgpu on a /dev/i2c bus for which
+  no EDID exists severely impacts preformance (issue #634). 
+  However, there are situations when the EDID is readable only using a 
+  combined transaction. 
 - If the initial attempt to read the EDID on a /dev/i2c bus fails in a way
   that indicates an EDID is present, use a combined I2C_RDWR transaction.
 - EDID read on a DisplayPort MST (DPMST) bus failed, and the display was not
@@ -122,6 +124,8 @@ minor bug fixes for specific situations.
   is marked. Pull Request #654.
 - Displays connected to a System on Chip (SOC) devices and other platform
   devices, e.g. DisplayLink/evdi, were not detected. Pull Requests #619, #649.
+- Assertion failure when an i2c-dev device disappears during device enumeration.
+  Issue #665.
 
 #### Building
 
@@ -153,7 +157,7 @@ minor bug fixes for specific situations.
   in release 3.0.0 to handle displays whose EDID otherwise failed to read. Under
   certain conditions, this had a severe performance impact if there was no 
   EDID to be read. It may also have triggered an otherwise unexplained amdgpu
-  driver crash that was reported.
+  driver crash that was reported. 
   Related issues: 
   - Issue #620: Dell P2725DE not detected: EDID read returns CEA extension block
   - Issue #629; AMDGPU disappears  from PCI bus and freezes Plasma immediately 
