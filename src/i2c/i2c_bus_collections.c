@@ -79,11 +79,11 @@ bool force_failure_i2c_all_edids_readable_using_i2c = false;  // for testing
 
 // Per Claude:
 // Timing of the three ways of getting the /dev/i2c bus numbers:
-// i2c_get_device_numbers_by_existence_test(),
-// i2c_get_device_numbers_using_readdir(),
-// and i2c_get_device_numbers_using_udev().  Measured 2026-11-26, mean of
-// 200 calls in one process, microseconds.  All three returned the same
-// bus numbers on every machine.
+//   i2c_get_device_numbers_by_existence_test(),
+//   i2c_get_device_numbers_using_readdir(),
+//   i2c_get_device_numbers_using_udev().  
+// Measured 2026-11-26, mean of 200 calls in one process, microseconds.  
+// All three returned the same bus numbers on every machine.
 //
 //                            ignorable included    ignorable excluded
 //                            exist readdir  udev   exist readdir  udev
@@ -100,6 +100,7 @@ bool force_failure_i2c_all_edids_readable_using_i2c = false;  // for testing
 // and readdir to a few percent.  So the comment "perhaps slightly faster"
 // on the use of udev in i2c_detect_attached_buses() does not hold on
 // these machines.
+
 
 /** Gets a list of all /dev/i2c devices by checking the file system
  *  if devices named /dev/i2c-N exist.
@@ -130,6 +131,7 @@ i2c_get_device_numbers_by_existence_test(bool include_ignorable_devices) {
 
    return bva;
 }
+
 
 /** Gets a list of all /dev/i2c devices by reading directory /dev
  *  for entries named i2c-N.
@@ -177,6 +179,7 @@ i2c_get_device_numbers_using_readdir(bool include_ignorable_devices) {
 
    return bva;
 }
+
 
 /** Checks that all /dev/i2c buses that might be associated with a display
  *  are in group i2c and have the group RW permission bits set.
