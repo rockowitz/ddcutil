@@ -573,7 +573,7 @@ ddc_detect_all_displays(GPtrArray ** i2c_open_errors_loc) {
             boe_copy->io_mode = DDCA_IO_USB;
             boe_copy->devno   = usb_boe->devno;
             boe_copy->error   = usb_boe->error;
-            boe_copy->detail  = usb_boe->detail;
+            boe_copy->detail  = g_strdup(usb_boe->detail);
             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Adding bus open errors from usb open");
             g_ptr_array_add(bus_open_errors, boe_copy);
          }
