@@ -252,6 +252,10 @@ bool dpms_check_drm_asleep_by_businfo(I2C_Bus_Info * businfo) {
  *  @param  dref
  *  @return true  if the display is in a sleep mode, false if not
  *
+ *  @remark
+ *  Always returns false for a USB display.  There is no #I2C_Bus_Info
+ *  to check, and no DRM connector is associated with the display.
+ *
  *  !!! hack: always returns false if DRM not enabled
  */
 bool dpms_check_drm_asleep_by_dref(Display_Ref * dref) {
@@ -259,7 +263,8 @@ bool dpms_check_drm_asleep_by_dref(Display_Ref * dref) {
    DBGTRC_STARTING(debug, TRACE_GROUP, "dref = %s", dref_repr_t(dref));
 
    bool result = false;
-   if (dref->detail)
+   // For a USB display, dref->detail is a Usb_Monitor_Info, not an I2C_Bus_Info
+   if (dref->io_path.io_mode == DDCA_IO_I2C && dref->detail)
       result = dpms_check_drm_asleep_by_businfo((I2C_Bus_Info*) dref->detail);
 
    DBGTRC_RET_BOOL(debug, TRACE_GROUP, result, "");
