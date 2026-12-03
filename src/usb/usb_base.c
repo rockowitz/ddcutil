@@ -354,7 +354,7 @@ usb_is_ignored_vid_pid_value(Vid_Pid_Value vidpid) {
          break;
       }
    }
-   DBGTRC_EXECUTED(debug, TRACE_GROUP, "vidpid=0x%08x, returning: %s", vidpid, result);
+   DBGTRC_EXECUTED(debug, TRACE_GROUP, "vidpid=0x%08x, returning: %s", vidpid, SBOOL(result));
    return result;
 }
 
