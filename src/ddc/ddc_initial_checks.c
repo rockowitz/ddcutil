@@ -445,7 +445,7 @@ ddc_initial_checks_by_dh(Display_Handle * dh, bool newly_added) {
       ddc_excp = ERRINFO_NEW(DDCRC_DISCONNECTED, "");
       goto bye;
    }
-   I2C_Bus_Info * businfo = dref->detail;
+
    Per_Display_Data * pdd = dref->pdd;
    // bool iomode_is_i2c = dh->dref->io_path.io_mode == DDCA_IO_I2C;
 
@@ -454,7 +454,8 @@ ddc_initial_checks_by_dh(Display_Handle * dh, bool newly_added) {
 
    bool saved_dynamic_sleep_active = pdd_is_dynamic_sleep_active(pdd);
 
-   if (!(dref->flags & DREF_DDC_COMMUNICATION_CHECKED)) {
+   if (!(dref->flags & DREF_DDC_COMMUNICATION_CHECKED && dref->io_path.io_mode == DDCA_IO_I2C)) {
+      I2C_Bus_Info * businfo = dref->detail;
       // assert(businfo->flags & I2C_BUS_DRM_CONNECTOR_CHECKED);
       assert(businfo->drm_connector_found_by != DRM_CONNECTOR_NOT_CHECKED);
       // if (!(businfo->flags & I2C_BUS_DRM_CONNECTOR_CHECKED)) {
