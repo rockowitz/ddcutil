@@ -234,7 +234,8 @@ void             add_published_dref_id_by_dref(Display_Ref * dref);
 Display_Ref *    dref_from_published_ddca_dref(DDCA_Display_Ref ddca_dref);
 DDCA_Display_Ref dref_to_ddca_dref(Display_Ref * dref);
 
-#define DREF_BUSNO(_dref) ((_dref)->io_path.path.i2c_busno)
+#define DREF_BUSNO(_dref)   ((_dref)->io_path.path.i2c_busno)
+#define DREF_IO_MODE(_dref) ((_dref)->io_path.io_mode)
 #define ASSERT_DREF_IO_MODE(_dref, _mode)  \
    assert(_dref && \
           memcmp(_dref->marker, DISPLAY_REF_MARKER, 4) == 0) && \
