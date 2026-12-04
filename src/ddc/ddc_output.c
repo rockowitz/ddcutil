@@ -277,7 +277,10 @@ get_raw_value_for_feature_metadata(
       case DDCRC_DETERMINED_UNSUPPORTED:
          if (!ignore_unsupported) {
             char text[100];
-            g_snprintf(text, 100, "Unsupported feature code (%s)", ddc_excp->detail);
+            if (ddc_excp->detail)
+               g_snprintf(text, 100, "Unsupported feature code (%s)", ddc_excp->detail);
+            else
+               strcpy(text, "Unsupported feature code");
             f0printf(msg_fh, FMT_CODE_NAME_DETAIL_W_NL,
                             feature_code, feature_name, text);
          }
