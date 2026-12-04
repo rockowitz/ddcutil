@@ -447,14 +447,12 @@ ddc_initial_checks_by_dh(Display_Handle * dh, bool newly_added) {
    }
 
    Per_Display_Data * pdd = dref->pdd;
-   // bool iomode_is_i2c = dh->dref->io_path.io_mode == DDCA_IO_I2C;
-
    DBGTRC_NOPREFIX(debug, TRACE_GROUP, "adjusted sleep-multiplier = %5.2f",
                                        pdd_get_adjusted_sleep_multiplier(pdd));
 
    bool saved_dynamic_sleep_active = pdd_is_dynamic_sleep_active(pdd);
 
-   if (!(dref->flags & DREF_DDC_COMMUNICATION_CHECKED && dref->io_path.io_mode == DDCA_IO_I2C)) {
+   if (!(dref->flags & DREF_DDC_COMMUNICATION_CHECKED && DREF_IO_MODE(dref) == DDCA_IO_I2C)) {
       I2C_Bus_Info * businfo = dref->detail;
       // assert(businfo->flags & I2C_BUS_DRM_CONNECTOR_CHECKED);
       assert(businfo->drm_connector_found_by != DRM_CONNECTOR_NOT_CHECKED);
@@ -518,7 +516,7 @@ ddc_initial_checks_by_dh(Display_Handle * dh, bool newly_added) {
          }
 
          if ( (dref->flags&DREF_DDC_COMMUNICATION_WORKING) &&
-               dref->io_path.io_mode == DDCA_IO_I2C)
+               DREF_IO_MODE(dref) == DDCA_IO_I2C)
          {
             check_how_unsupported_reported(dh);
 
