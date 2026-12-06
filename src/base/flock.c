@@ -145,14 +145,19 @@ void rpt_process_status(const char * spid, int depth) {
 }
 
 
-/** Reports the processes holding a lock on a file, or collects the report.
+/** Collects a report of the processes holding a lock on a file.
  *
  *  @param  filename   file name
- *  @param  collector  if non-NULL, add the report lines to this array
- *                     instead of writing them to the current output destination
+ *  @param  collector  add the report lines to this array
+ *                     if NULL, allocates a collector, caller must free
+ *  @return collector
  */
-void show_flock_collect(const char * filename, GPtrArray * collector) {
+STATIC GPtrArray * show_flock_collect(const char * filename, GPtrArray * collector) {
    ino_t inode = get_inode_by_fn(filename);
+
+   if (!collector)
+      collector = g_ptr_array_new_with_free_func(g_free);
+
    rpt_vstring_collect(1, collector, "Processes locking %s (inode %ju): ", filename, (uintmax_t) inode);
    GPtrArray * pids = collect_pids_locking_file(filename);
    for (guint ndx = 0; ndx < pids->len; ndx++) {
@@ -162,23 +167,40 @@ void show_flock_collect(const char * filename, GPtrArray * collector) {
       rpt_label_collect(0, collector, "");
    }
    g_ptr_array_free(pids,true);
+
+   return collector;
 }
 
 
-void show_flock(const char * filename, bool dest_syslog) {
+/** Emits a report of the processes holding a lock on a file.
+ *
+ *  @param  filename   name of locked file
+ */
+STATIC void show_flock(const char * filename) {
    GPtrArray * lines = g_ptr_array_new_with_free_func(g_free);
    show_flock_collect(filename, lines);
    for (guint ndx = 0; ndx < lines->len; ndx++) {
       char * line = g_ptr_array_index(lines, ndx);   // already indented
-      if (dest_syslog)
-         DECORATED_SYSLOG(DDCA_SYSLOG_NOTICE, "%s", line);
-      else
-         rpt_label(0, line);
+      rpt_label(0, line);
    }
    g_ptr_array_free(lines, true);
 }
 
 
+/** Writes a report of the processes holding a lock on a file to the system log.
+ *
+ *  @param  filename     name of locked file
+ *  @param  syslog_level syslog level
+ */
+STATIC void show_flock_to_syslog(const char * filename, DDCA_Syslog_Level syslog_level) {
+   GPtrArray * lines = g_ptr_array_new_with_free_func(g_free);
+   show_flock_collect(filename, lines);
+   for (guint ndx = 0; ndx < lines->len; ndx++) {
+      char * line = g_ptr_array_index(lines, ndx);   // already indented
+      DECORATED_SYSLOG(syslog_level, "%s", line);
+   }
+   g_ptr_array_free(lines, true);
+}
 
 
 #ifdef UNUSED
@@ -319,19 +341,18 @@ Status_Errno flock_lock_by_fd(int fd, const char * filename, bool wait) {
       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "filename=%s, flock_call_ctr=%d, flock() returned: %s",
             filename, flock_call_ctr, psc_desc(-errsv));
 
-      if (flock_call_ctr == 1 && IS_DBGTRC(true, DDCA_TRC_NONE)) {
+      if (flock_call_ctr == 1 && IS_DBGTRC(debug, DDCA_TRC_NONE)) {
          DBGMSG("Flock diagnostics:");
-         show_flock(filename, false);
-         // show_backtrace(0);
+         show_flock(filename);
          dbgrpt_current_traced_function_stack(/*reverse*/ false, false, 0);
          TRACED_FUNCTION_STACK_TO_SYSLOG(DDCA_SYSLOG_ERROR, TFS_MOST_RECENT_FIRST);
       }
 
       // give up if sleeping again would exceed the max wait time
       if (total_wait_millisec + flock_poll_millisec > max_wait_millisec) {
-         DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "Max wait time %"PRIu64" milliseconds reached after %d flock() calls",
+         DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Max wait time %"PRIu64" milliseconds reached after %d flock() calls",
                max_wait_millisec, flock_call_ctr);
-         DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "Max wait time %"PRIu64" milliseconds reached after %d flock() calls",
+         DECORATED_SYSLOG(DDCA_SYSLOG_WARNING, "Max wait time %"PRIu64" milliseconds reached after %d flock() calls",
                max_wait_millisec, flock_call_ctr);
          flockrc = DDCRC_FLOCKED;
          break;
@@ -374,30 +395,22 @@ Status_Errno flock_lock_by_fd(int fd, const char * filename, bool wait) {
 
 
    if (flockrc == 0) {
-      if (flock_call_ctr == 1) {
-         DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "flock() for %s succeeded after %d calls", filename, flock_call_ctr);
-         // floods syslog:
-         // DECORATED_SYSLOG(DDCA_SYSLOG_DEBUG, "flock() for %s succeeded after %d calls", filename, flock_call_ctr);
-      }
-      else {
-         DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "flock() for %s succeeded after %d calls", filename, flock_call_ctr);
+      DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "flock() for %s succeeded after %d calls", filename, flock_call_ctr);
+      if (flock_call_ctr > 1)  // floods syslog if emitted when flock_call_ctr == 1
          DECORATED_SYSLOG(DDCA_SYSLOG_NOTICE, "flock() for %s succeeded after %d calls", filename, flock_call_ctr);
-      }
    }
    else {
-      DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "flock() for %s failed on %d calls", filename, flock_call_ctr);
-      if (IS_DBGTRC(true, DDCA_TRC_NONE)) {
+      DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "flock() for %s failed on %d calls", filename, flock_call_ctr);
+      if (IS_DBGTRC(debug, DDCA_TRC_NONE)) {
          DBGMSG("Flock diagnostics:");
-         show_flock(filename, false);
-         // show_backtrace(0);
+         show_flock(filename);
          dbgrpt_current_traced_function_stack(/*reverse*/ false, false, 0);
          TRACED_FUNCTION_STACK_TO_SYSLOG(DDCA_SYSLOG_ERROR, TFS_MOST_RECENT_FIRST);
       }
 
-      DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "flock() for %s failed on %d calls", filename, flock_call_ctr);
+      DECORATED_SYSLOG(DDCA_SYSLOG_WARNING, "flock() for %s failed on %d calls", filename, flock_call_ctr);
       DECORATED_SYSLOG(DDCA_SYSLOG_NOTICE, "Flock diagnostics:");
-      show_flock(filename, true);
-      // backtrace_to_syslog(LOG_ERR, 0);
+      show_flock_to_syslog(filename, DDCA_SYSLOG_NOTICE);
    }
    DBGTRC_RET_DDCRC(debug, DDCA_TRC_BASE,flockrc, "filename=%s", filename);
    return flockrc;
