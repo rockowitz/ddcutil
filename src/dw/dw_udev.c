@@ -538,16 +538,10 @@ STATIC void dbgrpt_interpreted_udev_event_detail(Udev_Event_Detail * detail, int
  *  @retval true   returning because watching terminated
  *  @retval false  display change detected
  */
-#ifdef EVENT_BUS_NUMBER
 bool dw_udev_watch(int watch_loop_millisec, int * event_busno_loc) {
-#else
-bool dw_udev_watch(int watch_loop_millisec) {
-#endif
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "watch_loop_millisec=%d", watch_loop_millisec);
-#ifdef EVENT_BUS_NUMBER
    *event_busno_loc = -1;
-#endif
 
 #ifdef PROFILE_UDEV_WATCH_THREAD
    // Profiling this function both registers the watch thread in
@@ -676,9 +670,7 @@ bool dw_udev_watch(int watch_loop_millisec) {
                            // last scan found - a display now disconnecting was on this
                            // bus when it was last seen, which is what sysfs can no
                            // longer tell us once the connector has changed.
-#ifdef EVENT_BUS_NUMBER
                            *event_busno_loc = businfo->busno;
-#endif
                         }
                      }
                      if (!conn_name)
