@@ -1,18 +1,18 @@
-## [3.0.3] 2026-11-06
+## [3.0.3] 2026-12-14
 
 This release contains performance improvements and a large number of relatively
 minor bug fixes for specific situations.
 
 #### Added
 
-- Command **ddcutil settings** is shorthand for **ddcutil noop -settings**. 
+- Command **ddcutil settings** is shorthand for **ddcutil noop --settings**. 
 - Option ***--ignore-driver <driver name>*** causes /dev/i2c devices and drm
   card-connectors that use the named driver to be ignored, by both ddcutil
   and libddcutil.  May be specified more than once.  Unlike ***--ignore-bus***,
   it does not depend on bus numbers, which for devices such as DisplayLink
   (driver evdi) can change across reboots or when the device is reconnected.
-  ***--ignore-driver evdi*** keeps ddcutil from reading the sysfs EDID of
-  DisplayLink devices, a read seen to hang during suspend. Issue #659.
+  In particular, ***--ignore-driver evdi*** keeps ddcutil from reading the sysfs
+  EDID of DisplayLink devices, a read seen to hang during suspend. Issue #659.
 
 #### EDID Fixes and Changes
 
@@ -23,37 +23,40 @@ minor bug fixes for specific situations.
   subsequent bus checks which read the EDID do not attempt to write 0 to slave
   address x30. Command **detect --verbose** line "I2C address 0x30 (EDID 
   block#) responsive" now reports whether that write succeeded.  If the EDID
-  was obtained from sysfs, no write was tried made and the line reports
-  Not Set.  Issue #626.
-- Use a combined I2C_RDWR transaction to read the EDID when it is safe to
-  do so.  Trying to read the EDID with amdgpu on a /dev/i2c bus for which
-  no EDID exists severely impacts preformance (issue #634). 
-  However, there are situations when the EDID is readable only using a 
-  combined transaction. 
-- If the initial attempt to read the EDID on a /dev/i2c bus fails in a way
-  that indicates an EDID is present, use a combined I2C_RDWR transaction.
-- EDID read on a DisplayPort MST (DPMST) bus failed, and the display was not
-  detected, if the hub ignored a separate offset write and the display's EDID
-  offset was not left at 0x80.  Use a combined offset write and read.
+  was obtained from sysfs, no write occurred and the line reports Not Set.  
+  Issue #626.
+- Use a combined I2C_RDWR transaction to read the EDID when it is safe to do
+  so. Trying to read the EDID with amdgpu on a /dev/i2c bus for which no EDID 
+  exists severely impacts performance (issue #634). However, there are 
+  situations when the EDID is readable only using a combined transaction. 
+  - If the initial attempt to read the EDID on a /dev/i2c bus fails in a way
+    that indicates an EDID is present, retry using a combined I2C_RDWR 
+    transaction.
+  - EDID read on a DisplayPort MST (DPMST) bus failed, and the display was not
+    detected, if the hub ignored a separate offset write and the display's EDID
+    offset was not left at 0x80.  Use a combined offset write and read.
+    Pull Request #660.
 - ddcutil not detecting DP monitors where the bus number of the /dev/i2c device
   communicating with the monitor is the sysfs base bus number, i.e. the 
-  ddc/i2c-dev/i2c-N atribute of the card-connector directory, not the one given
-  in the i2c-N attibute of the sysfs card-connector directory. Issue #648.
-- Eliminated double EDID reads during initialization, improving performance
-  Issue #626.
+  ddc/i2c-dev/i2c-N attribute of the card-connector directory, not the one given
+  in the i2c-N attribute of the sysfs card-connector directory. Issue #648.
+- On a DPMST bus, read the EDID only in 128 byte blocks.  A DPMST adapter
+  rejects any I2C read longer than 255 bytes, so every 256 byte EDID read
+  failed.  ***--edid-read-size 256*** is overridden on such a bus.
 
 #### Slave address x37 Fixes and Changes
 
-- Change address probe for X37 to a 0 length write. Probing with a 1 byte write  
-  caused a subsequent setvcp failure when when ***--skip-ddc-checks*** was 
-  specified. Issue #636, "Set VCP write is ignored on an LG display
-  when initial DDC checks are skipped".
+- Change address probe for X37 to a 1 byte read, falling back to a 0 length
+  write only if the read fails.  Probing with a 1 byte write caused a
+  subsequent setvcp failure when ***--skip-ddc-checks*** was specified.
+  Issue #626, "Set VCP write is ignored on an LG display when initial DDC
+  checks are skipped".
 - No way of probing an I2C address is correct on every adapter and monitor
   tested; the ways of failing vary. However, the cases line up favorably. Every 
   native-DDC bus, i.e. one with dedicated wires for the I2C bus, when probed 
   properly discriminates between one where slave address is responsive and one 
-  where it is hot. The bus type where a probe of slave address x37 might not
-  discriminate is DisplayPort.  On some monitors, probes of most slave addressses, 
+  where it is not. The bus type where a probe of slave address x37 might not
+  discriminate is DisplayPort.  On some monitors, probes of most slave addresses, 
   including x37, are always responsive. (See the output of command  i2cdetect.)
   So on DisplayPort the initial screen for DDC by checking x37 responsiveness 
   always succeeds. However, this at worst impacts performance. DisplayPort 
@@ -65,7 +68,7 @@ minor bug fixes for specific situations.
 #### Dynamic Sleep Changes
 
 - Emit warning message if an explicit sleep-multiplier value greater than 2.0
-  is specified and dynamic sleep is not disabled.  Dynamic sleep caps the 
+  is specified and dynamic sleep is not disabled.  Dynamic sleep caps the  
   multiplier at 2.0.  Addresses issue #657.
 - When recent operations had needed too many retries but the latest succeeded
   on its second or third try, the resulting increase in the sleep multiplier 
@@ -79,62 +82,101 @@ minor bug fixes for specific situations.
   ***--sleep-multiplier***, restored from the dynamic sleep cache, or the
   default for a display not in the cache, could be below the minimum specified.
 
+#### Display Change Detection
+
+- Watch mode xevent now works on Wayland if XWayland is installed (had been
+  disabled), but must be explicitly requested using ***--watch-mode xevent***.
+- Write a syslog message when a display goes away during add processing.
+- When watching for display connection changes, do not start a scan between
+  logind's PrepareForSleep(true) and PrepareForSleep(false). 
+  This is the main ddcutil-side change for issue #659 and KDE suspend failures.
+  It largely, but not completely, works around a bug in the Nvidia proprietary
+  driver, which suspends while holding a lock on the sysfs edid attribute, 
+  causing libddcutil's edid read to get stuck. 
+- Assertion failure in **dw_add_display_by_businfo()** when a monitor
+  disconnected while being added by display change detection and so was not 
+  marked removed, i.e. it went away between the bus probe and the open. The
+  assertion was removed; the display reference is discarded whether or not it
+  is marked. Pull Request #654.
+- When display connection/disconnection uses udev (the normal case), a 
+  disconnect on the bus named by the udev event is honored even if the edid
+  is back when the stabilization step re-reads the bus. Before this, an HDMI 
+  monitor switched off and on gave no disconnect/connect pair. 
+  (Compiled in if HONOR_NAMED_BUS_REMOVAL is defined.)
+- A failed write to a display that has gone away now marks the display reference 
+  disconnected, as a failed read already did.
 
 #### Other Changes
-.
-- Watch mode xevent now works on wayland (had been disabled), but must be
-  explicitly requested using ***--watch-mode xevent***.
-- Recognize a placeholder EDID, which is structurally valid but identifies
-  no display. Seen on a Nvidia DisplayPort connector, where the sysfs edid
-  attribute carries the driver's own manufacturer id, no product code, no
-  serial number and no timing descriptors. A drm card-connector whose EDID
-  attribute is a placeholder cannot be matched by EDID to a /dev/i2c bus. 
-  Failure messsages report any such EDID.
-- Help message for option ***--ignore-mmid*** includes the string 
-  "(Deprecated, use --disable-mmid)"
+
+- Recognize a placeholder EDID, which is structurally valid but identifies no 
+  display. Seen on a Nvidia DisplayPort connector, where the sysfs edid 
+  attribute carries the driver's own manufacturer id, no product code, no serial
+  number and no timing descriptors. A drm card-connector whose edid attribute 
+  is a placeholder cannot be matched by EDID to a /dev/i2c bus. Failure messages
+  report any such EDID.
+- Help message for hidden option ***--disable-ddc*** now says it is deprecated
+  in favor of ***--ignore-mmid***.
 - Option ***--skip-ddc-checks*** now ignores check of x37 as well as DDC
   communication tests.  Issue #626.
+  library initialization, i.e. without calling **ddca_init2()**, has reduced
+  functionality and is deprecated.  Issue #662.
+- Performance
+  - Default max wait time when opening a /dev/i2c device decreased from 1000 ms 
+    to 100 ms.
+  - /dev/i2c devices are enumerated by reading the directory using readdir(), 
+    instead of querying udev.
+  - **ddc_initial_checks_by_dh()** only reads connector sysfs attributes (including
+    edid) for trace reporting.  The function runs on every display watch recheck,
+    and reading the edid attribute can block while a suspending driver holds a
+    DRM mutex, causing suspend to fail.  Issue #659.
+- The traced function stack is now reset only at the outermost API call.
 
 #### Other Fixes
 
-- Slow performance  Issue #634.
-- The syslog level specified on **ddca_init2()** was overridden by the
+- The syslog level specified on **ddca_init2()** was overridden by the 
   libddcutil default (DDCA_Syslog_Notice).  Pull Request #650.
 - An argument of type LOG_INFO was passed when DDCA_Syslog_Info was required,
   causing information messages to be written to the syslog as warnings.
   Pull Request #649.
 - Report valid MST phantom displays so that callers renumber them. 
-  Pull Request 643, 
-- SIGSEGV when a DRM card's sysfs entry is present but unreadable (blocked, not
-  removed GPU)  Issue #641.
-- Function str_to_long() could fail with values too large to be represented on
+  Pull Request #643.
+- Function **str_to_long()** could fail with values too large to be represented on
   32 bit system. Pull Request #651.
-- Tracing an API function caused a segfault.
-- Eliminate unneeded syslog message and traced function stack in 
-  io2c_ioctl_reader1() which were mistaken for an error. Issue #637.
 - Resolve DDCA_Display_Ref to Display_Ref by table lookup rather than by
   casting in function **ddci_report_display_info()** (called by 
   **ddca_report_display_info()**, **ddca_report_display_info2()**, 
-  **ddca_report_display_info_list()**, and debug functions. The bug was 
+  **ddca_report_display_info_list()**, and debug functions). The bug was 
   encountered when tracing.
-- Assertion failure in **dw_add_display_by_businfo()** when a monitor
-  disconnected while being added by display change detection and so was not 
-  marked removed, i.e it went away between the bus probe and the open. The
-  assertion was removed; the display reference is discarded whether or not it
-  is marked. Pull Request #654.
-- Displays connected to a System on Chip (SOC) devices and other platform
-  devices, e.g. DisplayLink/evdi, were not detected. Pull Requests #619, #649.
 - Assertion failure when an i2c-dev device disappears during device enumeration.
   Issue #665.
+- Displays connected to System on Chip (SOC) devices and other platform
+  devices, e.g. DisplayLink/evdi, were not detected.  Fix driver detection 
+  for these devices.  Pull Requests #619, #640.
+- Assertion failures in **dpms_check_drm_asleep_by_dref()** (bug 1) and 
+  **ddc_initial_checks_by_dh()** (additional bug) for a monitor that uses
+  USB instead of DDC/CI for MCCS communication. Issue #666.
+- Double free of USB open error detail. Issue #666, bug 2. 
+- Trace messages in functions **usb_is_ignored_vid_pid()** and 
+  **usb_is_ignored_vid_pid_value()** did not format a boolean value as a string,
+  causing a segfault.  Issue #666, bug 3 and additional bug.
+- Incorrect man page entry regarding ***--verify***/***--noverify***.  The former
+  is the default.  Issue #661.
+- Quiet unconditional diagnostic messages in **flock_lock_by_fd()**, which were
+  left over from development. Issue #667.
+- Looking up a connector by bus number no longer reads every connector's edid 
+  attribute. This radically reduces the number of opens of the sysfs edid 
+  attribute. Reading the attribute requires a DRM mutex that a suspending driver, 
+  particularly the Nvidia proprietary driver, may hold. 
+- The list of lock holders in flock wait message was always empty.
+- Dummy id tables are created when usb.ids/pci.ids is unreadable, not just missing.
+- Clearer error message for unsupported USB feature.  Issue #666.
+- Double free in **terminate_i2c_bus_base()**, which was fatal at termination.
+- Fixed a typo that caused **i2c_check_open_bus_alive()** to never use the sysfs edid. 
+- Buses are now only skipped as unmapped when the bus's own adapter publishes
+  bus numbers. Before, iGPU + nouveau found no displays. Pull Request #646.
+- A user defined feature file for a monitor changed the feature names and values
+  in the capabilities report when user defined features were disabled.
 
-#### Building
-
-- Build systemd/dbus tests only when libddcutil is built with them enabled. 
-  Pull Request #638.
-- Build failure with configure option ***--disable-usb***. Pull Request #636.
-- Add missing otherwise implicit include "display_lock.h" to ddc_displays.c. 
-- Build systemd/dbus tests only when support for systemd/dbud enabled in build.
-  Issue #638.
 
 ## [3.0.2] 2026-09-23
 
