@@ -81,6 +81,12 @@ minor bug fixes for specific situations.
   on a display.  The initial multiplier, whether given by 
   ***--sleep-multiplier***, restored from the dynamic sleep cache, or the
   default for a display not in the cache, could be below the minimum specified.
+- With dynamic sleep enabled, reading the capabilities string (or a table
+  feature) could fail with "Maximum DDC retries exceeded".  Each fragment of the
+  multi-part read lowered the sleep multiplier, down to 0, at which point some
+  monitors return the previous fragment again, and that failure did not raise
+  the multiplier.  Successful fragments no longer lower the multiplier, and a
+  fragment returned for the wrong offset now raises it.  Issue #657.
 
 #### Display Change Detection
 
