@@ -15,6 +15,7 @@ extern "C" {
 
 /** \cond */
 #include <glib-2.0/glib.h>
+#include <stdint.h>
 /** \endcond */
 
 //
