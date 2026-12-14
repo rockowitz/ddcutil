@@ -1,7 +1,7 @@
 /** @file dsa2.h Dynamic sleep algorithm 2
  */
 
-// Copyright (C) 2023 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #ifndef DSA2_H_
@@ -45,7 +45,12 @@ void             dsa2_record_final(
                      struct Results_Table * rtable,
                      DDCA_Status            ddcrc,
                      int                    retries,
-                     bool                   null_adjustment_occurred);
+                     bool                   null_adjustment_occurred,
+                     bool                   no_decrease);
+void             dsa2_note_multi_part_failure(
+                     struct Results_Table * rtable,
+                     DDCA_Status            ddcrc,
+                     int                    remaining_tries);
 char *           dsa2_stats_cache_file_name();
 Status_Errno     dsa2_save_persistent_stats();
 Status_Errno     dsa2_erase_persistent_stats();

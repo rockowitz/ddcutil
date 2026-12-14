@@ -459,6 +459,7 @@ void dbgrpt_per_display_data(Per_Display_Data * pdd, int depth) {
    rpt_vstring(d1, "dsa2_enabled                                             : %s", sbool(pdd->dsa2_enabled));
    rpt_vstring(d1, "dynamic_sleep_active                                     : %s", sbool(pdd->dynamic_sleep_active));
    rpt_vstring(d1, "cur_loop_null_adjustment_occurred                        : %s", sbool(pdd->cur_loop_null_adjustment_occurred));
+   rpt_vstring(d1, "multi_part_read_in_progress                              : %s", sbool(pdd->multi_part_read_in_progress));
    rpt_vstring(d1, "successful_sleep_multiplier_ct                           : %d", pdd->successful_sleep_multiplier_ct);
    rpt_vstring(d1, "total_successful_sleep_multiplier                        : %5.2f", pdd->total_successful_sleep_multiplier);
    rpt_vstring(d1, "average successful sleep _multiplier                     : %3.2f", pdd->total_successful_sleep_multiplier/pdd->successful_sleep_multiplier_ct);
@@ -810,12 +811,31 @@ void pdd_note_retryable_failure(Per_Display_Data * pdd, DDCA_Status ddcrc, int r
 void  pdd_record_final(Per_Display_Data * pdd, DDCA_Status ddcrc, int tries) {
    if (pdd->dynamic_sleep_active) {
       if (pdd->dsa2_enabled) {
-         dsa2_record_final(pdd->dsa2_data, ddcrc, tries, pdd->cur_loop_null_adjustment_occurred);
+         dsa2_record_final(pdd->dsa2_data, ddcrc, tries, pdd->cur_loop_null_adjustment_occurred,
+                           pdd->multi_part_read_in_progress);
       }
       pdd_record_adjusted_sleep_multiplier(pdd, ddcrc==0);
    }
    pdd->cur_loop_null_msg_ct = 0;
    pdd->cur_loop_null_adjustment_occurred = false;
+}
+
+
+/** Called when a try of a multi-part read fails at the multi-part level,
+ *  i.e. every fragment's write-read succeeded but the display returned a
+ *  fragment for the wrong offset.
+ *
+ *  @param  pdd              per display data instance
+ *  @param  ddcrc            status code of the failed multi-part try
+ *  @param  remaining_tries  multi-part tries remaining
+ */
+void pdd_note_multi_part_failure(Per_Display_Data * pdd, DDCA_Status ddcrc, int remaining_tries) {
+   if (pdd->dynamic_sleep_active) {
+      if (pdd->dsa2_enabled) {
+         dsa2_note_multi_part_failure(pdd->dsa2_data, ddcrc, remaining_tries);
+      }
+      pdd_record_adjusted_sleep_multiplier(pdd, false);
+   }
 }
 
 
@@ -848,6 +868,20 @@ void pdd_note_retryable_failure_by_dh(
 
 void pdd_record_final_by_dh(Display_Handle * dh, DDCA_Status ddcrc, int retries) {
    pdd_record_final(dh->dref->pdd, ddcrc, retries);
+}
+
+
+void pdd_set_multi_part_read_in_progress_by_dh(Display_Handle * dh, bool onoff) {
+   dh->dref->pdd->multi_part_read_in_progress = onoff;
+}
+
+
+void pdd_note_multi_part_failure_by_dh(
+      Display_Handle * dh,
+      DDCA_Status      ddcrc,
+      int              remaining_tries)
+{
+   pdd_note_multi_part_failure(dh->dref->pdd, ddcrc, remaining_tries);
 }
 
 

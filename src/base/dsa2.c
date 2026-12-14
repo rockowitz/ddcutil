@@ -890,6 +890,50 @@ dsa2_note_retryable_failure(Results_Table * rtable, DDCA_Status ddcrc,  int rema
 }
 
 
+/** Called when a try of a multi-part read (capabilities or table read) fails
+ *  because the display returned a fragment for the wrong offset.
+ *
+ *  Every fragment's write-read succeeded, so #dsa2_record_final() saw only
+ *  successes and did not increase the step.  Treat the failure like a failed
+ *  write-read retry loop: record the step as one at which a complete operation
+ *  failed and increase cur_step, scaling the increase by the number of
+ *  multi-part tries remaining.  Issue #657.
+ *
+ *  @param rtable            Results_Table for device
+ *  @param ddcrc             status code of the failed multi-part try
+ *  @param remaining_tries   number of multi-part tries remaining
+ */
+void
+dsa2_note_multi_part_failure(Results_Table * rtable, DDCA_Status ddcrc, int remaining_tries) {
+   bool debug = false;
+   assert(rtable);
+   DBGTRC_STARTING(debug, TRACE_GROUP, "busno=%d, rtable=%p, ddcrc=%s, remaining_tries=%d, dsa2_enabled=%s",
+         rtable->busno, rtable, psc_name(ddcrc), remaining_tries, sbool(dsa2_enabled));
+
+   if (dsa2_enabled) {
+      int prev_step = rtable->cur_step;
+      rtable->highest_step_complete_loop_failure =
+            MAX(rtable->highest_step_complete_loop_failure, prev_step);
+      // has special handling for case of remaining_tries = 0:
+      int next_step = dsa2_next_retry_step(prev_step, remaining_tries);
+      // dsa2_next_retry_step() may return prev_step, but this step has failed
+      if (next_step == prev_step)
+         next_step = MIN(prev_step+1, step_last);
+      int delta = next_step - prev_step;
+      if (delta > 0) {
+         rtable->adjustments_up++;
+         rtable->total_steps_up += delta;
+      }
+      rtable->cur_step = next_step;
+      rtable->cur_retry_loop_step = next_step;
+      rtable->remaining_interval = adjustment_interval;
+   }
+
+   DBGTRC_DONE(debug, TRACE_GROUP, "busno=%d, cur_step=%d, cur_retry_loop_step=%d",
+                                     rtable->busno, rtable->cur_step, rtable->cur_retry_loop_step);
+}
+
+
 /** Called after all (possible) retries in #ddc_write_read_with_retry()
  *
  *  If ddcrc = 0 (i.e. the operation succeeded, which is the normal case)
@@ -911,21 +955,25 @@ dsa2_note_retryable_failure(Results_Table * rtable, DDCA_Status ddcrc,  int rema
  *  @param  tries   number of tries used, always < max tries for success,
  *                  always max tries for retries exhausted, and either
  *                  in case of a fatal error of some sort
+ *  @param  cur_loop_null_adjustment_occurred
+ *  @param  no_decrease  if true, a successful operation does not lower cur_step,
+ *                       set while a multi-part read is in progress
  */
 void
 dsa2_record_final(
       Results_Table * rtable,
       DDCA_Status     ddcrc,
       int             tries,
-      bool            cur_loop_null_adjustment_occurred)
+      bool            cur_loop_null_adjustment_occurred,
+      bool            no_decrease)
 {
    bool debug = false;
    assert(rtable);
    DBGTRC_STARTING(debug, TRACE_GROUP,
          "busno=%d, rtable=%p, ddcrc=%s, tries=%d dsa2_enabled=%s,"
-         " cur_loop_null_adjustment_occurred=%s",
+         " cur_loop_null_adjustment_occurred=%s, no_decrease=%s",
          rtable->busno, rtable, psc_desc(ddcrc), tries, sbool(dsa2_enabled),
-         sbool(cur_loop_null_adjustment_occurred));
+         sbool(cur_loop_null_adjustment_occurred), sbool(no_decrease));
    if (!dsa2_enabled) {
       DBGTRC_DONE(debug, TRACE_GROUP, "dsa2 not enabled");
       return;
@@ -974,6 +1022,17 @@ dsa2_record_final(
       else {
          next_cur_step = dsa2_adjust_for_rcnt_successes(rtable);
          rtable->remaining_interval = adjustment_interval;
+      }
+
+      // Within a multi-part read each fragment is a separate write-read.  Successful
+      // fragments would otherwise lower the step on every fragment, so that a single
+      // capabilities read could reach step 0, the step at which a slow monitor
+      // returns the previous fragment again.  Issue #657.
+      if (no_decrease && next_cur_step < rtable->cur_step) {
+         DBGTRC_NOPREFIX(debug, TRACE_GROUP,
+               "busno=%d, Multi-part read in progress, not decreasing cur_step %d to %d",
+               rtable->busno, rtable->cur_step, next_cur_step);
+         next_cur_step = rtable->cur_step;
       }
    }
 
@@ -1510,6 +1569,7 @@ init_dsa2() {
    RTTI_ADD_FUNC(dsa2_get_results_table_by_busno);
    RTTI_ADD_FUNC(dsa2_note_retryable_failure);
    RTTI_ADD_FUNC(dsa2_record_final);
+   RTTI_ADD_FUNC(dsa2_note_multi_part_failure);
    RTTI_ADD_FUNC(dsa2_reset_multiplier);
    RTTI_ADD_FUNC(dsa2_restore_persistent_stats);
    RTTI_ADD_FUNC(dsa2_save_persistent_stats);

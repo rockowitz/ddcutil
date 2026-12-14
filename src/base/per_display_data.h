@@ -63,6 +63,7 @@ typedef struct Per_Display_Data {
    bool                   dsa2_enabled;
    bool                   dynamic_sleep_active;
    bool                   cur_loop_null_adjustment_occurred;
+   bool                   multi_part_read_in_progress;
 } Per_Display_Data;
 
 // For new displays
@@ -105,12 +106,15 @@ DDCA_Sleep_Multiplier
        pdd_get_adjusted_sleep_multiplier(Per_Display_Data* pdd);
 void   pdd_note_retryable_failure(Per_Display_Data * pdd, DDCA_Status ddcrc, int remaining_tries);
 void   pdd_record_final(Per_Display_Data * pdd, DDCA_Status ddcrc, int retries);
+void   pdd_note_multi_part_failure(Per_Display_Data * pdd, DDCA_Status ddcrc, int remaining_tries);
 
 void   pdd_reset_multiplier_by_dh(Display_Handle * dh, DDCA_Sleep_Multiplier multiplier);
 DDCA_Sleep_Multiplier
        pdd_get_sleep_multiplier_by_dh(Display_Handle * dh);
 void   pdd_note_retryable_failure_by_dh(Display_Handle * dh, DDCA_Status ddcrc, int remaining_tries);
 void   pdd_record_final_by_dh(Display_Handle * dh, DDCA_Status ddcrc, int retries);
+void   pdd_set_multi_part_read_in_progress_by_dh(Display_Handle * dh, bool onoff);
+void   pdd_note_multi_part_failure_by_dh(Display_Handle * dh, DDCA_Status ddcrc, int remaining_tries);
 
 void   init_per_display_data();
 void   terminate_per_display_data();

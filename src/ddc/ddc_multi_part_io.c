@@ -25,6 +25,7 @@
 #include "base/ddc_packets.h"
 #include "base/execution_stats.h"
 #include "base/parms.h"
+#include "base/per_display_data.h"
 #include "base/rtti.h"
 #include "base/tuned_sleep.h"
 
@@ -195,6 +196,8 @@ multi_part_read_with_retry(
    int tryctr = 0;
    bool can_retry = true;
    Buffer * accumulator = buffer_new(2048, "multi part read buffer");
+   // Successful fragments do not lower the dynamic sleep step.  Issue #657.
+   pdd_set_multi_part_read_in_progress_by_dh(dh, true);
 
    // not here
    // if (write_read_flags & Write_Read_Flag_Table_Read)
@@ -244,6 +247,12 @@ multi_part_read_with_retry(
       else if (rc == -EBADF) {
          can_retry = false;
       }
+      else if (rc == DDCRC_MULTI_PART_READ_FRAGMENT) {
+         // Every fragment's write-read succeeded, so dynamic sleep has seen only
+         // successes.  The display returned a fragment for the wrong offset,
+         // typically the previous fragment again, because the sleep was too short.
+         pdd_note_multi_part_failure_by_dh(dh, rc, max_multi_part_read_tries - (tryctr+1));
+      }
 
       // WRONG LOCATION! This is not a fragment loop
       // write_read_flags = write_read_flags & ~Write_Read_Flag_All_Zero_Response_Ok;           // accept all zero response only on first fragment
@@ -278,6 +287,7 @@ multi_part_read_with_retry(
 
    // if counts for DDCRC_ALL_TRIES_ZERO?
    try_data_record_tries(dh, MULTI_PART_READ_OP, rc, tryctr);
+   pdd_set_multi_part_read_in_progress_by_dh(dh, false);
 
    *buffer_loc = accumulator;
    ASSERT_IFF(ddc_excp, !*buffer_loc);
