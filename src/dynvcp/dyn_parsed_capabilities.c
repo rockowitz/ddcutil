@@ -519,18 +519,16 @@ dyn_report_cap_features(
 
    DBGTRC_STARTING(debug, TRACE_GROUP, "dref=%s, vcp_version=%s",
                    dref_repr_t(dref), format_vspec(vcp_version));
+   // may be null if called by app_test_capabilities_string() to analyzing
+   // capabilities string submitted by user, and in some debug situations
    // assert(dref);
 
-   if (dref) {
-      if (!(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED)) {
-         Monitor_Model_Key mmk = mmk_value_from_edid(dref->pedid);
-         Error_Info * erec = dfr_load_by_mmk(mmk, &dref->dfr);
-         if (erec) {
-            if (erec->status_code != DDCRC_NOT_FOUND || debug)
-               errinfo_report(erec,1);
-            errinfo_free(erec);
-         }
-         dref->flags |= DREF_DYNAMIC_FEATURES_CHECKED;
+   if (dref && enable_dynamic_features) {
+      Error_Info * erec = dfr_check_by_dref(dref);
+      if (erec) {
+         if (erec->status_code != DDCRC_NOT_FOUND || debug)
+            errinfo_report(erec,1);
+         errinfo_free(erec);
       }
    }
 
