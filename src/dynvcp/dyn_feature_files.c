@@ -3,7 +3,7 @@
  *  Maintain user-defined (aka dynamic) feature definitions
  */
 
-// Copyright (C) 2018-2023 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2018-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** \cond */
@@ -301,6 +301,24 @@ dfr_load_by_edid(
 #endif
 
 
+/** If user defined features are enabled, loads the feature definition file
+ *  for a display into its #Display_Ref, unless that has already been done.
+ *
+ *  @param  dref  display reference
+ *  @return #Error_Info struct describing errors loading the file,
+ *          NULL if no errors, user defined features are disabled,
+ *          or the check was already performed
+ *
+ *  @remark
+ *  The #Dynamic_Features_Rec is saved in dref->dfr and flag
+ *  DREF_DYNAMIC_FEATURES_CHECKED is set, so the file is read at most once.
+ *  If an #Error_Info struct is returned, dref->dfr is a dummy record with
+ *  flag DFR_FLAGS_NOT_FOUND set.  See #dfr_load_by_mmk().
+ *  @remark
+ *  Does nothing if global variable enable_dynamic_features is false.
+ *  @remark
+ *  Caller is responsible for freeing the returned #Error_Info.
+ */
 Error_Info *
 dfr_check_by_dref(
       Display_Ref * dref)
