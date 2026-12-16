@@ -1010,7 +1010,7 @@ ddc_redetect_displays() {
    DBGTRC_STARTING(debug, TRACE_GROUP, "all_display_refs=%p", all_display_refs);
    Error_Info * err = NULL;
 
-   ddc_discard_detected_displays();
+   ddc_discard_detected_displays();   // acquires and releases all_display_refs_mutex
    if (dsa2_is_enabled())
       dsa2_save_persistent_stats();
    // free_sysfs_drm_connector_names();
