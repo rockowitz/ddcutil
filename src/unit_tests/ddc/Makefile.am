@@ -61,9 +61,22 @@ ______unit_test_executables_ddc_test_ddc_vcp_version_SOURCES  = test_ddc_vcp_ver
 ______unit_test_executables_ddc_test_ddc_vcp_version_CPPFLAGS = $(AM_CPPFLAGS) $(GLIB_CFLAGS)
 ______unit_test_executables_ddc_test_ddc_vcp_version_LDADD    = $(LIBCOMMON) $(GLIB_LIBS) $(EXTRA_SYSLIBS) -lm
 
+# --wrap does not work with link time optimization: the linker plugin sees no
+# reference to __wrap_get_i2c_device_sysfs_name() and GCC discards it before
+# the call is redirected (OBS Debian builds use -flto=auto -ffat-lto-objects).
+# Both compilation and linking must use -fno-lto: _CFLAGS disables LTO during
+# compilation, and the custom _LINK rule passes -Wc,-fno-lto to override any
+# LTO flags during linking. This ensures the object file is non-LTO and links
+# correctly with ld.bfd which lacks the LTO plugin.
 ______unit_test_executables_ddc_test_ddc_phantom_displays_LDFLAGS = -Wl,--wrap=get_i2c_device_sysfs_name
+______unit_test_executables_ddc_test_ddc_phantom_displays_LINK = \
+	$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(AM_CFLAGS) $(CFLAGS) \
+	$(______unit_test_executables_ddc_test_ddc_phantom_displays_LDFLAGS) \
+	$(LDFLAGS) -Wc,-fno-lto -o $@
 ______unit_test_executables_ddc_test_ddc_phantom_displays_SOURCES  = test_ddc_phantom_displays.c
 ______unit_test_executables_ddc_test_ddc_phantom_displays_CPPFLAGS = $(AM_CPPFLAGS) $(GLIB_CFLAGS)
+______unit_test_executables_ddc_test_ddc_phantom_displays_CFLAGS   = $(AM_CFLAGS) -fno-lto
 ______unit_test_executables_ddc_test_ddc_phantom_displays_LDADD    = $(LIBCOMMON) $(GLIB_LIBS) $(EXTRA_SYSLIBS) -lm
 
 ______unit_test_executables_ddc_test_ddc_display_selection_SOURCES  = test_ddc_display_selection.c
