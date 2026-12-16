@@ -197,8 +197,8 @@ dfr_find_feature_def_file(
  *  @return #Error_Info struct describing errors.
  *
  *  @remark
- *  If a #Error_Info struct is returned, it has status code either
- *  DDCRC_BAD_DATA, DDCRC_NOT_FOUND, or an error reading the file.
+ *  If a #Error_Info struct is returned, it has status code DDCRC_BAD_DATA,
+ *  DDCRC_NOT_FOUND, DDCRC_INVALID_OPERATION or an error reading the file.
  *
  *  @remark
  *  If an #Error_Info struct is returned, then a dummy #Dynamic_Features_Rec is
@@ -219,40 +219,46 @@ dfr_load_by_mmk(
    Error_Info *           errs = NULL;
    Dynamic_Features_Rec * dfr  = NULL;
 
-   char * simple_fn = mmk_model_id_string(mmk.mfg_id, mmk.model_name,mmk.product_code);
-   char * fqfn = dfr_find_feature_def_file(simple_fn);
-   if (fqfn) {
-      GPtrArray * lines = g_ptr_array_new_with_free_func(g_free);
-      errs = file_getlines_errinfo(fqfn, lines); // read file into lines
-      // if (get_output_level() >= DDCA_OL_VERBOSE) {
-      //    fprintf(fout(), "Using feature definition file: %s\n", fqfn);
-      // }
-      if (!errs) {
+   if (enable_dynamic_features) {
+      char * simple_fn = mmk_model_id_string(mmk.mfg_id, mmk.model_name,mmk.product_code);
+      char * fqfn = dfr_find_feature_def_file(simple_fn);
+      if (fqfn) {
+         GPtrArray * lines = g_ptr_array_new_with_free_func(g_free);
+         errs = file_getlines_errinfo(fqfn, lines); // read file into lines
+         // if (get_output_level() >= DDCA_OL_VERBOSE) {
+         //    fprintf(fout(), "Using feature definition file: %s\n", fqfn);
+         // }
+         if (!errs) {
 #ifdef USE_YAML_LOAD
-         errs = create_monitor_dynamic_features_yaml(
-             mmk.mfg_id,
-             mmk.model_name,
-             mmk.product_code,
-             fqfn,
-             &dfr);
+            errs = create_monitor_dynamic_features_yaml(
+                mmk.mfg_id,
+                mmk.model_name,
+                mmk.product_code,
+                fqfn,
+                &dfr);
 #else
-         errs = create_dynamic_features_rec(   // DDCRC_BAD_DATA
-             mmk.mfg_id,
-             mmk.model_name,
-             mmk.product_code,
-             lines,
-             fqfn,
-             &dfr);
-  //        }
+            errs = create_dynamic_features_rec(   // DDCRC_BAD_DATA
+                mmk.mfg_id,
+                mmk.model_name,
+                mmk.product_code,
+                lines,
+                fqfn,
+                &dfr);
+     //        }
 #endif
-         g_ptr_array_free(lines, true);
-         assert( (errs && !dfr) || (!errs && dfr));
+            g_ptr_array_free(lines, true);
+            assert( (errs && !dfr) || (!errs && dfr));
+         }
+         free(fqfn);
       }
-      free(fqfn);
+      else {
+         errs = errinfo_new(DDCRC_NOT_FOUND, __func__,
+                             "Feature definition file not found: %s.mccs", simple_fn);
+      }
+      free(simple_fn);
    }
    else {
-      errs = errinfo_new(DDCRC_NOT_FOUND, __func__,
-                          "Feature definition file not found: %s.mccs", simple_fn);
+      errs = ERRINFO_NEW(DDCRC_INVALID_OPERATION, "User defined features disabled");
    }
    assert( (errs && !dfr) || (!errs && dfr));   // avoid clang warning
 
@@ -264,8 +270,7 @@ dfr_load_by_mmk(
    }
 
    *dfr_loc = dfr;
-
-   free(simple_fn);
+   
 #ifdef UNUSED
    dfr_save(dfr);
 #endif
@@ -274,6 +279,7 @@ dfr_load_by_mmk(
    DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "*dfr_loc=%p", *dfr_loc);
    return errs;
 }
+
 
 #ifdef UNUSED
 /** Search the file system for a feature definition file indicated by an EDID,
@@ -301,21 +307,21 @@ dfr_load_by_edid(
 #endif
 
 
-/** If user defined features are enabled, loads the feature definition file
- *  for a display into its #Display_Ref, unless that has already been done.
+/** Loads the feature definition file for a display into its #Display_Ref,
+ *  unless that has already been done.
  *
  *  @param  dref  display reference
  *  @return #Error_Info struct describing errors loading the file,
- *          NULL if no errors, user defined features are disabled,
- *          or the check was already performed
+ *          NULL if no errors or the check was already performed
  *
  *  @remark
  *  The #Dynamic_Features_Rec is saved in dref->dfr and flag
- *  DREF_DYNAMIC_FEATURES_CHECKED is set, so the file is read at most once.
- *  If an #Error_Info struct is returned, dref->dfr is a dummy record with
- *  flag DFR_FLAGS_NOT_FOUND set.  See #dfr_load_by_mmk().
+ *  DREF_DYNAMIC_FEATURES_CHECKED is set, so the check is performed at most
+ *  once.  If an #Error_Info struct is returned, dref->dfr is a dummy record
+ *  with flag DFR_FLAGS_NOT_FOUND set.  See #dfr_load_by_mmk().
  *  @remark
- *  Does nothing if global variable enable_dynamic_features is false.
+ *  If global variable enable_dynamic_features is false, no file is looked
+ *  for, and the returned #Error_Info has status code DDCRC_INVALID_OPERATION.
  *  @remark
  *  Caller is responsible for freeing the returned #Error_Info.
  */
@@ -329,13 +335,11 @@ dfr_check_by_dref(
    ASSERT_IFF(dref->flags&DREF_DYNAMIC_FEATURES_CHECKED, dref->dfr);
 
    Error_Info * errs = NULL;
-   if (enable_dynamic_features) {   // global variable
-      if ( !(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED) ) {
-         DBGTRC_NOPREFIX(debug, TRACE_GROUP, "DREF_DYNAMIC_FEATURES_CHECKED not yet set");
-         Monitor_Model_Key mmk = mmk_value_from_edid(dref->pedid);
-         errs = dfr_load_by_mmk(mmk, &dref->dfr);  // will be a dummy record if errors
-         dref->flags |= DREF_DYNAMIC_FEATURES_CHECKED;
-      }
+   if ( !(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED) ) {
+      DBGTRC_NOPREFIX(debug, TRACE_GROUP, "DREF_DYNAMIC_FEATURES_CHECKED not yet set");
+      Monitor_Model_Key mmk = mmk_value_from_edid(dref->pedid);
+      errs = dfr_load_by_mmk(mmk, &dref->dfr);  // will be a dummy record if errors
+      dref->flags |= DREF_DYNAMIC_FEATURES_CHECKED;
    }
 
    DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "dref->drf=%p", dref->dfr);
