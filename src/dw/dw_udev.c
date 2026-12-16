@@ -822,7 +822,7 @@ bool dw_udev_watch(int watch_loop_millisec, int * event_busno_loc) {
  *  @return number of events drained
  */
 int dw_udev_drain() {
-   bool debug = true;
+   bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "");
 
    int drained_ct = 0;
