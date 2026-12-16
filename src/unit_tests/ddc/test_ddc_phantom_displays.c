@@ -38,6 +38,9 @@
 #include "ddc/ddc_phantom_displays.h"
 
 // Supply adapter names without consulting sysfs. All refs below use fake buses.
+// Called only by way of linker option --wrap.  With link time optimization, GCC
+// can see no reference to it and discard it, hence the attributes.
+__attribute__((used, externally_visible))
 char * __wrap_get_i2c_device_sysfs_name(int busno) {
    return strdup(busno == 9051 ? "DPMST" : "Test legacy I2C adapter");
 }
