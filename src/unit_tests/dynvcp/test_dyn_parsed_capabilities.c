@@ -5,8 +5,13 @@
  *  function (formats a Parsed_Capabilities as human-readable text via
  *  rpt_* functions). These tests capture but do not deeply validate the
  *  output text; the goal is to exercise the code paths (no dref, dref
- *  with dynamic feature lookup, damaged capabilities string, feature x72
- *  gamma special-case formatting) without crashing.
+ *  with user defined features enabled and disabled, damaged capabilities
+ *  string, feature x72 gamma special-case formatting) without crashing.
+ *
+ *  For a non-NULL dref, dyn_report_cap_features() calls dfr_check_by_dref()
+ *  whether or not user defined features are enabled. dfr_load_by_mmk()
+ *  checks global enable_dynamic_features, and either way caches a dummy
+ *  #Dynamic_Features_Rec (DFR_FLAGS_NOT_FOUND) on the dref.
  *
  *  Every capabilities string used here includes a valid mccs_ver()
  *  segment, so pcaps->parsed_mccs_version is never
@@ -40,10 +45,12 @@
 #include "util/edid.h"
 
 #include "base/displays.h"
+#include "base/dynamic_features.h"
 
 #include "vcp/parse_capabilities.h"
 #include "vcp/vcp_feature_codes.h"
 
+#include "dynvcp/dyn_feature_files.h"
 #include "dynvcp/dyn_parsed_capabilities.h"
 
 static int total = 0;
@@ -94,6 +101,9 @@ static void test_no_dref_no_dh(void) {
 
 
 static void test_with_dref(void) {
+   bool saved = enable_dynamic_features;
+   enable_dynamic_features = true;
+
    Parsed_Capabilities * pcaps = parse_capabilities_string(
          "(prot(monitor)type(LCD)model(Test)cmds(01 02 03)vcp(10 12)mccs_ver(2.2))");
    CK(pcaps != NULL);
@@ -105,9 +115,36 @@ static void test_with_dref(void) {
    CK(true);
    // dref->dfr gets populated as a side effect (dummy record, file not found)
    CK(dref->dfr != NULL);
+   if (dref->dfr)
+      CK(dref->dfr->flags & DFR_FLAGS_NOT_FOUND);
    CK(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED);
 
    free_parsed_capabilities(pcaps);
+   enable_dynamic_features = saved;
+}
+
+
+static void test_with_dref_udf_disabled(void) {
+   bool saved = enable_dynamic_features;
+   enable_dynamic_features = false;
+
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)type(LCD)model(Test)cmds(01 02 03)vcp(10 12)mccs_ver(2.2))");
+   CK(pcaps != NULL);
+
+   Display_Ref * dref = create_bus_display_ref(232);
+   dref->pedid = make_valid_edid(0x55);
+
+   QUIETLY( dyn_report_parsed_capabilities(pcaps, NULL, dref, 0) );
+   CK(true);
+   // no feature file is looked for, but a dummy record is still cached
+   CK(dref->dfr != NULL);
+   if (dref->dfr)
+      CK(dref->dfr->flags & DFR_FLAGS_NOT_FOUND);
+   CK(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED);
+
+   free_parsed_capabilities(pcaps);
+   enable_dynamic_features = saved;
 }
 
 
@@ -154,6 +191,7 @@ int main(int argc, char ** argv) {
 
    test_no_dref_no_dh();
    test_with_dref();
+   test_with_dref_udf_disabled();
    test_damaged_capabilities();
    test_gamma_feature_x72();
 
