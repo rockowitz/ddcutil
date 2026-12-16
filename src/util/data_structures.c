@@ -1904,6 +1904,16 @@ bool store_bytehex_list(char * start, int len, void * data_struct, Byte_Appender
          // byteVal = hhc_to_byte(buf);
          hexok = hhc_to_byte_in_buf(buf, &byteVal);
       }
+      else if (ln % 2 == 0) {
+         // Values not separated by spaces, e.g. 010203. Valid per Access Bus spec, Section 7.
+         // All but the last value are appended here, the last is handled below.
+         hexok = true;
+         for (int ndx = 0; ndx < ln && hexok; ndx += 2) {
+            hexok = hhc_to_byte_in_buf(nexttok+ndx, &byteVal);
+            if (hexok && ndx < ln-2)
+               appender(data_struct, byteVal);
+         }
+      }
       if (!hexok) {
          // printf("(%s) Invalid hex value in list: %s\n", __func__, nexttok);
          ok = false;
