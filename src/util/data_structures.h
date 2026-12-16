@@ -231,7 +231,6 @@ char *         bs256_to_string_t(Bit_Set_256 set, const char * value_prefix, con
 char *         bs256_to_string_decimal_t(Bit_Set_256 set, const char * value_prefix, const char * septr);
 Bit_Set_256    bs256_from_string(char * unparsed_string, Null_Terminated_String_Array * error_msgs_loc);
 Bit_Set_256    bs256_from_bva(Byte_Value_Array bva);
-bool           bs256_store_bytehex_list(Bit_Set_256 * pbitset, char * start, int len);
 
 int            bs256_to_bytes(Bit_Set_256 flags, Byte * buffer, int buflen);
 Buffer *       bs256_to_buffer(Bit_Set_256 flags);

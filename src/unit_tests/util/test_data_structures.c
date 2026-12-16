@@ -145,7 +145,7 @@ static void test_store_bytehex_list(void) {
 
    // same parsing, but stored in a Bit_Set_256
    Bit_Set_256 bits = EMPTY_BIT_SET_256;
-   CK(bs256_store_bytehex_list(&bits, "11120F", 6));
+   CK(store_bytehex_list("11120F", 6, &bits, bs256_appender));
    CK_INT(bs256_count(bits), 3);
    CK(bs256_contains(bits, 0x11));
    CK(bs256_contains(bits, 0x12));
