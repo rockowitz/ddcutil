@@ -33,6 +33,11 @@ dnl sets among several output vars including  PACKAGE_NAME, PACKAGE_VERSION,
 dnl PACKAGE_TARNAME (name of output package)
 dnl causes VERSION to be set in config.h
 AC_INIT([ddcutil],[ddcutil_version],[rockowitz@minsoft.com])
+dnl reduce clutter,  save files litmain.sh, config.guess, missing etc. here instead of top directory
+dnl Must precede any macro that runs the compiler: with autoconf 2.69, the aux
+dnl directory is searched when first needed, before a later AC_CONFIG_AUX_DIR.
+AC_CONFIG_AUX_DIR(config)
+AC_CONFIG_MACRO_DIR([m4])
 AC_USE_SYSTEM_EXTENSIONS
 
 dnl define preprocessor symbols
@@ -59,12 +64,9 @@ AS_IF( [test 0$DBG -ne 0],
    AC_MSG_NOTICE([debug messages disabled])
    )
 
-dnl reduce clutter,  save files litmain.sh, config.guess, missing etc. here instead of top directory
-AC_CONFIG_AUX_DIR(config)
 dnl sanity check: verify a unique file in source directory: 
 AC_CONFIG_SRCDIR([src/util/coredefs.h])
 AC_CONFIG_HEADERS([config.h])
-AC_CONFIG_MACRO_DIR([m4])
 
 AC_CONFIG_FILES([
 	Makefile 
@@ -137,10 +139,7 @@ required_packages=
 dnl Determines C compiler to use, sets output variable cc, ac_cv_prog_cc_c89
 dnl Called by other macros, but must be called explicitly at top level for proper initialization
 # AC_PROG_C99 for CENTOS 7 in OBS, EOL 6/30/2024
-m4_version_prereq(2.70, [AC_PROG_CC], [m4_warn([obsolete],
-[AC_PROG_CC_C99 is obsolete; use AC_PROG_CC
-])dnl
-AC_REQUIRE(AC_PROG_CC)])
+m4_version_prereq(2.70, [AC_PROG_CC], [AC_PROG_CC_C99])
 
 dnl adds support for --enable/disable -static/shared, -with/without-pic configure flags
 LT_INIT([disable-static])
@@ -198,8 +197,9 @@ dnl release 2.2.6, c:r:a =10:0:5 -> libddcutil.so.5.5.0
 dnl release 2.2.7, c:r:a =10:1:5 -> libddcutil.so.5.5.1
 dnl release 2.2.8, c:r:a =11:0:6  = libddcutil.so.5.6.0   released as 3.0.0
 dnl release 3.0.2, c:r:a =11:2:6  = libddcutil.so.5.6.2
+dnl release 3.0.3, c:r:a =11:3:6  = libddcutil.so.5.6.3
 LT_CURRENT=11
-LT_REVISION=2
+LT_REVISION=3
 LT_AGE=6
 AC_SUBST(LT_CURRENT)
 AC_SUBST(LT_REVISION)
@@ -778,11 +778,13 @@ AS_IF( [test 0$DBG -ne 0],
 
 ### libdrm 
 
+dnl 2.4.95 is the first version that defines all of DRM_MODE_CONNECTOR_DSI,
+dnl DRM_MODE_CONNECTOR_DPI and DRM_MODE_CONNECTOR_WRITEBACK, used in libdrm_util.c
 AS_IF([test "x$enable_drm" = "xyes"],
-         [ PKG_CHECK_MODULES(LIBDRM, libdrm >= 2.4.67, 
+         [ PKG_CHECK_MODULES(LIBDRM, libdrm >= 2.4.95, 
              [libdrm_found=yes], 
              [libdrm_found=no
-              AC_MSG_WARN( [libdrm >= 2.4.67 not found. Forcing --disable-drm])
+              AC_MSG_WARN( [libdrm >= 2.4.95 not found. Forcing --disable-drm])
               enable_drm=no
              ]
            ) 
