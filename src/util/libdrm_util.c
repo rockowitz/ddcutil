@@ -29,6 +29,11 @@
 #include "libdrm_util.h"
 
 
+#ifndef DRM_MODE_CONNECTOR_SPI
+// not defined in ubuntu 20.04 (focal), libdrm 2.4.101
+#define DRM_MODE_CONNECTOR_SPI      19
+#endif
+
 #ifndef DRM_MODE_CONNECTOR_USB
 // not defined in debian 11 (bullseye)
 #define DRM_MODE_CONNECTOR_USB      20
