@@ -1,10 +1,16 @@
 /** @file test_dyn_feature_files.c
  *
  *  Standalone unit tests for src/dynvcp/dyn_feature_files.c:
- *  dfr_find_feature_def_file(), dfr_load_by_mmk() (the not-found path;
- *  parsing an actual .mccs file is the responsibility of
- *  create_dynamic_features_rec() in base/dynamic_features.c, not this
- *  file), and dfr_check_by_dref()/dfr_check_by_dh().
+ *  dfr_find_feature_def_file(), dfr_load_by_mmk() (the not-found and
+ *  user defined features disabled paths; parsing an actual .mccs file is
+ *  the responsibility of create_dynamic_features_rec() in
+ *  base/dynamic_features.c, not this file), and
+ *  dfr_check_by_dref()/dfr_check_by_dh().
+ *
+ *  dfr_load_by_mmk() checks global enable_dynamic_features. When it is
+ *  false, no file is looked for and DDCRC_INVALID_OPERATION is returned.
+ *  On any error a dummy #Dynamic_Features_Rec (DFR_FLAGS_NOT_FOUND) is
+ *  returned, which dfr_check_by_dref() caches on the dref.
  *
  *  main() below points $XDG_DATA_HOME and $XDG_DATA_DIRS at a freshly
  *  created, empty temporary directory before running any test (the same
@@ -65,6 +71,9 @@ static void test_dfr_find_feature_def_file_not_found(void) {
 
 
 static void test_dfr_load_by_mmk_not_found(void) {
+   bool saved = enable_dynamic_features;
+   enable_dynamic_features = true;
+
    Monitor_Model_Key mmk = mmk_value("ACM", "UnitTestModel", 0x1234);
    Dynamic_Features_Rec * dfr = NULL;
 
@@ -82,6 +91,34 @@ static void test_dfr_load_by_mmk_not_found(void) {
    }
    if (errs)
       errinfo_free(errs);
+
+   enable_dynamic_features = saved;
+}
+
+
+static void test_dfr_load_by_mmk_disabled(void) {
+   bool saved = enable_dynamic_features;
+   enable_dynamic_features = false;
+
+   Monitor_Model_Key mmk = mmk_value("ACM", "UnitTestModel", 0x1235);
+   Dynamic_Features_Rec * dfr = NULL;
+
+   Error_Info * errs = dfr_load_by_mmk(mmk, &dfr);
+   CK(errs != NULL);
+   if (errs)
+      CK_INT(errs->status_code, DDCRC_INVALID_OPERATION);
+
+   // as for a file not found, a dummy record is returned
+   CK(dfr != NULL);
+   if (dfr) {
+      CK(dfr->flags & DFR_FLAGS_NOT_FOUND);
+      CK_INT(dfr->product_code, 0x1235);
+      dfr_free(dfr);
+   }
+   if (errs)
+      errinfo_free(errs);
+
+   enable_dynamic_features = saved;
 }
 
 
@@ -105,9 +142,23 @@ static void test_dfr_check_by_dref_disabled(void) {
    dref->pedid = make_valid_edid(0x11);
 
    Error_Info * errs = dfr_check_by_dref(dref);
-   CK(errs == NULL);
-   CK(dref->dfr == NULL);
-   CK(!(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED));
+   // no feature file is looked for, DDCRC_INVALID_OPERATION is reported,
+   // and a dummy dfr is cached on the dref so the check is not repeated
+   CK(errs != NULL);
+   if (errs) {
+      CK_INT(errs->status_code, DDCRC_INVALID_OPERATION);
+      errinfo_free(errs);
+   }
+   CK(dref->dfr != NULL);
+   if (dref->dfr)
+      CK(dref->dfr->flags & DFR_FLAGS_NOT_FOUND);
+   CK(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED);
+
+   // a second call must be a no-op (already checked): no error, dfr unchanged
+   Dynamic_Features_Rec * dfr_before = dref->dfr;
+   Error_Info * errs2 = dfr_check_by_dref(dref);
+   CK(errs2 == NULL);
+   CK(dref->dfr == dfr_before);
 
    enable_dynamic_features = saved;
 }
@@ -177,6 +228,7 @@ int main(int argc, char ** argv) {
 
    test_dfr_find_feature_def_file_not_found();
    test_dfr_load_by_mmk_not_found();
+   test_dfr_load_by_mmk_disabled();
    test_dfr_check_by_dref_disabled();
    test_dfr_check_by_dref_enabled();
    test_dfr_check_by_dh();
