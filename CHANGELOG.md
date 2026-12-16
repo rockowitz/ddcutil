@@ -1,7 +1,9 @@
-## [3.0.3] 2026-12-14
+## [3.0.3] 2026-12-16
 
 This release contains performance improvements and a large number of relatively
 minor bug fixes for specific situations.
+
+### General
 
 #### Added
 
@@ -124,8 +126,6 @@ minor bug fixes for specific situations.
   in favor of ***--ignore-mmid***.
 - Option ***--skip-ddc-checks*** now ignores check of x37 as well as DDC
   communication tests.  Issue #626.
-  library initialization, i.e. without calling **ddca_init2()**, has reduced
-  functionality and is deprecated.  Issue #662.
 - Performance
   - Default max wait time when opening a /dev/i2c device decreased from 1000 ms 
     to 100 ms.
@@ -135,26 +135,14 @@ minor bug fixes for specific situations.
     edid) for trace reporting.  The function runs on every display watch recheck,
     and reading the edid attribute can block while a suspending driver holds a
     DRM mutex, causing suspend to fail.  Issue #659.
-- The traced function stack is now reset only at the outermost API call.
+
 
 #### Other Fixes
 
-- The syslog level specified on **ddca_init2()** was overridden by the 
-  libddcutil default (DDCA_Syslog_Notice).  Pull Request #650.
-- An argument of type LOG_INFO was passed when DDCA_Syslog_Info was required,
-  causing information messages to be written to the syslog as warnings.
-  Pull Request #649.
 - Report valid MST phantom displays so that callers renumber them. 
   Pull Request #643.
 - Function **str_to_long()** could fail with values too large to be represented on
   32 bit system. Pull Request #651.
-- Resolve DDCA_Display_Ref to Display_Ref by table lookup rather than by
-  casting in function **ddci_report_display_info()** (called by 
-  **ddca_report_display_info()**, **ddca_report_display_info2()**, 
-  **ddca_report_display_info_list()**, and debug functions). The bug was 
-  encountered when tracing.
-- Assertion failure when an i2c-dev device disappears during device enumeration.
-  Issue #665.
 - Displays connected to System on Chip (SOC) devices and other platform
   devices, e.g. DisplayLink/evdi, were not detected.  Fix driver detection 
   for these devices.  Pull Requests #619, #640.
@@ -187,18 +175,48 @@ minor bug fixes for specific situations.
   abort if an invalid command option was specified. Unit test test_cmd_parser_goption
   aborted with "free(): invalid pointer" with glib < 2.76 (e.g. Ubuntu 22.04)
 
+### Shared Library
+
+The shared library **libddcutil** is backwardly compatible with those in
+ddcutil 2.2.1 and later. The SONAME is unchanged as libddcutil.so.5. 
+The released library file is libddcutil.so.5.6.3.
+
+#### Shared Library Fixes
+
+- The syslog level specified on **ddca_init2()** was overridden by the 
+  libddcutil default (DDCA_Syslog_Notice).  Pull Request #650.
+- An argument of type LOG_INFO was passed when DDCA_Syslog_Info was required,
+  causing information messages to be written to the syslog as warnings.
+  Pull Request #649.
+- Resolve DDCA_Display_Ref to Display_Ref by table lookup rather than by
+  casting in function **ddci_report_display_info()** (called by 
+  **ddca_report_display_info()**, **ddca_report_display_info2()**, 
+  **ddca_report_display_info_list()**, and debug functions). The bug was 
+  encountered when tracing.
+- Assertion failure when an i2c-dev device disappears during device enumeration.
+  Issue #665.
+- The traced function stack is now reset only at the outermost API call.
+- Document in ddcutil_c_api.h that implicit library initialization, i.e. without
+  calling **ddca_init2()**, has reduced functionality and is deprecated. In 
+  particular, the ddcutil configuration file is not processed.  Issue #662.
+
+### Building
+
 #### Build Related Fixes
 
 - configure failed with autoconf 2.69 (e.g. Debian 11): "cannot find install-sh,
   install.sh, or shtool".  AC_CONFIG_AUX_DIR() and AC_CONFIG_MACRO_DIR() now 
   immediately follow AC_INIT(), and AC_PROG_CC_C99 is again used for autoconf < 2.70.
 - Unit test test_ddc_phantom_displays failed to link when built with link time
-  optimization (undefined reference to __wrap_get_i2c_device_sysfs_name()).  
-  It is now linked with -fno-lto.
+  optimization (undefined reference to **__wrap_get_i2c_device_sysfs_name()**).  
+  GCC discarded the --wrap replacement function, which is now given attributes
+  used and externally_visible.  The test is not built with -fno-lto, which fails
+  if object files contain only LTO bytecode (e.g. OBS openSUSE builds).
 - Compilation failed with libdrm < 2.4.104 (e.g. Ubuntu 20.04): 
   DRM_MODE_CONNECTOR_SPI undeclared.
 - The minimum libdrm version is now 2.4.95, the first that defines all of the
   DSI, DPI, and WRITEBACK connector types.
+- Missing #include <stdint.h> in timestamp.h.
 
 ## [3.0.2] 2026-09-23
 
