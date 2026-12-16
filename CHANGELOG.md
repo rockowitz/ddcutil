@@ -182,7 +182,23 @@ minor bug fixes for specific situations.
   bus numbers. Before, iGPU + nouveau found no displays. Pull Request #646.
 - A user defined feature file for a monitor changed the feature names and values
   in the capabilities report when user defined features were disabled.
+- Function **parse_command()** freed a GError using **free()** instead of 
+  **g_error_free()**. Prior to glib 2.76 (e.g. Ubuntu 22.04), this could cause an
+  abort if an invalid command option was specified. Unit test test_cmd_parser_goption
+  aborted with "free(): invalid pointer" with glib < 2.76 (e.g. Ubuntu 22.04)
 
+#### Build Related Fixes
+
+- configure failed with autoconf 2.69 (e.g. Debian 11): "cannot find install-sh,
+  install.sh, or shtool".  AC_CONFIG_AUX_DIR() and AC_CONFIG_MACRO_DIR() now 
+  immediately follow AC_INIT(), and AC_PROG_CC_C99 is again used for autoconf < 2.70.
+- Unit test test_ddc_phantom_displays failed to link when built with link time
+  optimization (undefined reference to __wrap_get_i2c_device_sysfs_name()).  
+  It is now linked with -fno-lto.
+- Compilation failed with libdrm < 2.4.104 (e.g. Ubuntu 20.04): 
+  DRM_MODE_CONNECTOR_SPI undeclared.
+- The minimum libdrm version is now 2.4.95, the first that defines all of the
+  DSI, DPI, and WRITEBACK connector types.
 
 ## [3.0.2] 2026-09-23
 
