@@ -520,15 +520,27 @@ int search_all_businfo_records_by_connector_name(char *connector_name) {
 //
 
 /** List of video drivers known to reliably report sysfs attributes
- *  edid, status, and connected, as monitors are disconnected and connected.
+ *  edid, status, and enabled, as monitors are disconnected and connected.
  *
- *  Why the proprietary nvidia driver is not in this list:
- *  Depending on version, the nvidia driver does not reliably set the attributes.
- *  Attribute enabled is always "disabled".  It may be the case  that the edid
- *  value is that of the monitor initially connected. What has been observed is
- *  that if the driver does change the edid attribute, it also properly sets
- *  status to "connected" or "disconnected".  If it does not, status is always
- *  "disconnected", whether or not a monitor is connected.
+ *  Why the nvidia driver (proprietary and open) is not in this list:
+ *  Its connector attributes are not automatically updated.  Reading an
+ *  attribute returns a cached value; nothing is probed.
+ *  - status and edid change only when something probes the connector, i.e.
+ *    calls its fill_modes() function: on a hotplug, nvidia-drm 550 did so
+ *    from output_poll_changed(), which kernel 7.0 no longer has.  Otherwise
+ *    the refresh comes from userspace (DRM_IOCTL_MODE_GETCONNECTOR, normally
+ *    from the compositor) or an in-kernel client such as fbdev emulation.
+ *    Under a compositor that probes on every hotplug they have been observed
+ *    correct (580.178.04).  Without one they can be stale: status still
+ *    "disconnected" with a monitor attached, or edid that of a monitor since
+ *    removed.
+ *  - dpms and enabled are set only on a modeset commit, and reflect whether
+ *    the compositor last turned the output on or off, not the monitor's
+ *    state.  nvidia-drm 550 never sets them: enabled is always "disabled" and
+ *    dpms always "On".  580 sets them on connected connectors; a disconnected
+ *    connector keeps a leftover value.
+ *  - There is no ddc link, i2c-N subdirectory, or drm_dp_aux device, so
+ *    a bus can be joined to its connector only by EDID comparison.
  */
 static const char* known_reliable_drivers[] = {
       "i915",
@@ -591,7 +603,7 @@ bool is_sysfs_drm_ignored_for_driver(const char * driver_name) {
  *  @remark
  *  True for the drivers sharing the kernel's DRM implementation, and for any
  *  driver when the user has asserted --force-sysfs-reliable.  Notably false
- *  for nvidia.  See the comment block above #known_reliable_driver().
+ *  for nvidia.  See the comment block above #known_reliable_drivers[].
  *  Always false for a driver named by --ignore-sysfs-drm-for-driver.
  *
  *  @remark

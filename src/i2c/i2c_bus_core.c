@@ -166,7 +166,7 @@ bool i2c_check_edid_exists_by_businfo(I2C_Bus_Info * businfo) {
 
 
 #ifdef OUT
-// *** wrong for Nvidia driver ***
+// *** wrong for Nvidia driver: status may be stale and dpms is not monitor state ***
 Error_Info * i2c_check_bus_responsive_using_drm(const char * drm_connector_name) {
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "drm_connector_name = %s", drm_connector_name);
@@ -176,7 +176,7 @@ Error_Info * i2c_check_bus_responsive_using_drm(const char * drm_connector_name)
    Error_Info * result = NULL;
    char * status;
    RPT_ATTR_TEXT(-1, &status, "/sys/class/drm", drm_connector_name, "status");
-   if (streq(status, "disconnected"))   // *** WRONG Nvidia driver always reports "disconnected"
+   if (streq(status, "disconnected"))   // *** WRONG for Nvidia: status may be stale "disconnected"
          result = ERRINFO_NEW(DDCRC_DISCONNECTED, "Display was disconnected");
    else {
       char * dpms;
@@ -723,7 +723,11 @@ static bool set_connector_for_businfo_using_user_bus_connector_table(
   *
   *  @remark
   *  Note that this function presumes that the video driver for the I2C bus
-  *  supports DRM. This is not the case for older drivers, particularly Nvidia.
+  *  supports DRM. This is not the case for older drivers, or for Nvidia
+  *  without kernel modesetting (nvidia-drm.modeset=1), where there are no
+  *  card-connector directories.  On Nvidia the connector edid attribute can
+  *  also be stale; see the comment above known_reliable_drivers[] in
+  *  sysfs_base.c.
   *  @remark
   *  Writes to the system log and (possibly) to the terminal if the instance is
   *  not found.
