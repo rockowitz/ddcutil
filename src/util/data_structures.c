@@ -1865,6 +1865,41 @@ void bs256_appender(void * data_struct, Byte val) {
 }
 
 
+/** Parses a single space-delimited token of hex values and appends each value.
+ *
+ *  A token of length 1 is treated as a single hex digit. A token of even length
+ *  holds one or more 2-digit hex values with no separating spaces, e.g. "010203",
+ *  which is valid per the Access Bus spec, Section 7. A token of odd length > 1
+ *  is ambiguous and rejected.
+ *
+ *  @return false at the first invalid value; values preceding it have been appended
+ */
+static bool store_bytehex_token(const char * tok, void * data_struct, Byte_Appender appender) {
+   Byte byteVal;
+   int  ln = strlen(tok);
+
+   if (ln == 1) {
+      // On old ultrasharp connected to blackrock (pre v2), values in capabilities
+      // string are single digits. ... (keep the existing comment)
+      char buf[2] = {'0', tok[0]};
+      if (!hhc_to_byte_in_buf(buf, &byteVal))
+         return false;
+      appender(data_struct, byteVal);
+      return true;
+   }
+
+   if (ln % 2 != 0)
+      return false;
+
+   for (int ndx = 0; ndx < ln; ndx += 2) {
+      if (!hhc_to_byte_in_buf(tok+ndx, &byteVal))
+         return false;
+      appender(data_struct, byteVal);
+   }
+   return true;
+}
+
+
 /** Stores a list of bytehex values in either a **Byte_Value_Array**, or a **Bit_Set_256**.
  *
  * @param start starting address of hex values
@@ -1883,34 +1918,10 @@ bool store_bytehex_list(char * start, int len, void * data_struct, Byte_Appender
 
    char * curpos = buf;
    char * nexttok;
-   Byte   byteVal = 0x00;    // initialization logically unnecessary, but makes compiler happy
    while ( (nexttok = strtok(curpos, " ")) != NULL) {
-      if (curpos)
-         curpos = NULL;     // for all calls after first
-      int ln = strlen(nexttok);
-      bool hexok = false;
-      if (ln == 2) {                // normal case
-         // byteVal = hhc_to_byte(nexttok);
-         hexok = hhc_to_byte_in_buf(nexttok, &byteVal);
-      }
-      else if (ln == 1) {
-         // on old ultrasharp connected to blackrock (pre v2), values in capabilities
-         // string are single digits.  Not clear whether to regard them as decimal or hex,
-         // since all values are < 9.  But in that case decimal and single digit hex
-         // give the same value.
-         char buf[2];
-         buf[0] = '0';
-         buf[1] = *nexttok;
-         // byteVal = hhc_to_byte(buf);
-         hexok = hhc_to_byte_in_buf(buf, &byteVal);
-      }
-      if (!hexok) {
-         // printf("(%s) Invalid hex value in list: %s\n", __func__, nexttok);
+      curpos = NULL;     // for all calls after first
+      if (!store_bytehex_token(nexttok, data_struct, appender))
          ok = false;
-      }
-      // printf("(%s) byteVal=0x%02x  \n", __func__, byteVal );
-      if (hexok)
-         appender(data_struct, byteVal);
    }
 
    free(buf);
