@@ -441,10 +441,18 @@ Bit_Set_256 ddc_i2c_check_bus_asleep(
  *
  *  By default this deletes the one instance naming the bus and rebuilds the
  *  array from sysfs only if no instance names it.  Either half can be selected
- *  on its own for comparison, by setting drm_connector_removal_delete_only or
- *  drm_connector_removal_rebuild_only.  The
- *  trade-offs that produced the combination, and the measurements behind them,
- *  are written up in claude_changes.txt.
+ *  on its own for comparison, by setting drm_connector_removal_delete_only
+ *  or drm_connector_removal_rebuild_only.
+ *
+ *  Why the combination: deleting by i2c_busno keeps every other connector's
+ *  deduced bus number, but finds nothing when the bus/connector mapping was
+ *  never established (e.g. nvidia, unless it was deduced); rebuilding from
+ *  sysfs always drops the departed connector, but discards every deduced bus
+ *  number.  So delete first, and rebuild only on a miss.  Cost was measured
+ *  as negligible (about 1.5 ms for all /sys/class/drm syscalls of a detect run
+ *  on an i915 machine with 7 connectors), so it did not decide the choice.
+ *  See #recreate_sys_drm_connectors_after_bus_removal() for the full
+ *  comparison.
  *
  *  Defensive: no driver tested has ever removed an I2C bus, so neither this nor
  *  either alternative has run on hardware, and drm_connector_removal_delete_only
