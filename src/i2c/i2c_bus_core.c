@@ -250,8 +250,11 @@ Error_Info * i2c_check_open_bus_alive(Display_Handle * dh) {
                           tryctr, dh_repr(dh));
 
       // n Raspberry Pi, the sysfs connector status is unreliable, so check the EDID directly
-      if (businfo->drm_connector_name && is_sysfs_reliable_for_connector(businfo->drm_connector_name)) 
-         edid_exists = GET_ATTR_EDID(NULL, "/sys/class/drm/", businfo->drm_connector_name, "edid");
+      // On i915 and xe a disconnected connector's edid can still hold the departed
+      // monitor's EDID, so status is checked first.
+      if (businfo->drm_connector_name && is_sysfs_reliable_for_connector(businfo->drm_connector_name))
+         edid_exists = !sysfs_connector_reports_disconnected(businfo->drm_connector_name) &&
+                       GET_ATTR_EDID(NULL, "/sys/class/drm/", businfo->drm_connector_name, "edid");
       else  
          edid_exists = i2c_check_edid_exists_by_dh(dh);
    }
@@ -499,7 +502,7 @@ void compare_edid_read_methods(int fd, I2C_Bus_Info * businfo) {
     bool is_displaylink = is_displaylink_device(busno);
 
     // As in i2c_check_bus(): false when /sys/class/drm holds no connector
-    // directories, and under --f37.
+    // directories, and when force_no_sysfs_connector_directories is set.
     bool drm_card_connector_directories_exist = sysfs_connector_directories_exist();
     // *** Try to find the drm connector by bus number
 
