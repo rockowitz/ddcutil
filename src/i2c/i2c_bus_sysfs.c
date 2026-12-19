@@ -615,7 +615,12 @@ char * sysfs_connectors_having_placeholder_edid() {
  *
  *  @param  connector_name
  *  @return pointer to EDID bytes, caller responsible for freeing
- *          NULL if not found
+ *          NULL if not found, or if the connector's status says it is
+ *          disconnected and the driver's status is known to be current
+ *
+ *  @remark
+ *  On i915 and xe a disconnected connector's edid attribute can still hold the
+ *  departed monitor's EDID; see #sysfs_connector_reports_disconnected().
  */
 Byte * get_connector_edid(const char * connector_name) {
    bool debug  = false;
@@ -628,7 +633,13 @@ Byte * get_connector_edid(const char * connector_name) {
    Byte * result = NULL;
    GByteArray*  edid_bytes = NULL;
    POSSIBLY_WRITE_DETECT_TO_STATUS_BY_CONNECTOR_NAME(connector_name);
-   RPT_ATTR_EDID(d, &edid_bytes, "/sys/class/drm", connector_name, "edid");
+   if (sysfs_connector_reports_disconnected(connector_name)) {
+      DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
+            "%s reports disconnected, not reading edid", connector_name);
+   }
+   else {
+      RPT_ATTR_EDID(d, &edid_bytes, "/sys/class/drm", connector_name, "edid");
+   }
    DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "edid_bytes=%p", edid_bytes);
    if (edid_bytes && edid_bytes->len >= 128) {
       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "edid_bytes->len=%d", edid_bytes->len);
