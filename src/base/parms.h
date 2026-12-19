@@ -103,7 +103,8 @@
 #define DEFAULT_ENABLE_FLOCK true
 #define DEFAULT_SETVCP_VERIFY true
 // Attempts, not retries: 1 means set the value and verify once and do not try again.
-// loop in ddc_set_verified_vcp_value_with_retry().  Set by --i5.
+// loop in ddc_set_verified_vcp_value_with_retry().  Default for
+// max_setvcp_verify_tries.
 #define DEFAULT_MAX_SETVCP_VERIFY_TRIES 1
 
 #define DEFAULT_DDCUTIL_SYSLOG_LEVEL DDCA_SYSLOG_WARNING
@@ -158,17 +159,18 @@
 // Unlike the two pauses above this is not about permissions settling, so it is
 // taken whatever grants access to the device node.  With the post-resume scan
 // down to tens of milliseconds it is now the largest component of a resume,
-// which is why it is tunable: --i16.
+// which is why it is tunable: drain_pause_ms.
 // n. reachable only when the settling pauses above do not run, since the
 // coalesce pause is their remainder and they are the larger.  See the comment
 // at the subtraction in dw_udev_watch().
-// Was 200.  On a resume measured with --i16 50, 50 ms sufficed twice, taking
-// 18 events each time with a follow-up drain of 0, and a companion run with
-// --i16 0 bounded the straggle: the last events of the burst arrived no more
-// than 33 ms after the drain that took the first ones, and cost an extra scan
-// for want of a pause to absorb them.  100 ms leaves 2x margin over both
-// figures, since burst width grows with the number of connectors the driver
-// re-probes on thaw and the measurement is from a single laptop.
+// Was 200.  On a resume measured with drain_pause_ms 50, 50 ms sufficed twice,
+// taking 18 events each time with a follow-up drain of 0, and a companion run
+// with drain_pause_ms 0 bounded the straggle: the last events of the burst
+// arrived no more than 33 ms after the drain that took the first ones, and
+// cost an extra scan for want of a pause to absorb them.  100 ms leaves 2x
+// margin over both figures, since burst width grows with the number of
+// connectors the driver re-probes on thaw and the measurement is from a single
+// laptop.
 #define DEFAULT_DRAIN_PAUSE_MS          100
 #define DEFAULT_MAX_EACCES_RETRY_MS    3000
 // n. the count is a backstop.  With the intervals below, the elapsed time

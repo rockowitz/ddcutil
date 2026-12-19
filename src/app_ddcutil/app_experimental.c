@@ -152,7 +152,7 @@ static char * read_size_name(int n) {
 
 /** Tests for display detection variants.
  *
- *  Controlled by utility option --f4
+ *  Called from main() when CMD_FLAG2_F4 is set in parsed_cmd->flags2.
  */
 void test_display_detection_variants() {
 

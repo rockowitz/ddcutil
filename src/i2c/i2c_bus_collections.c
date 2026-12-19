@@ -715,8 +715,9 @@ GPtrArray * i2c_detect_buses0() {
    // One snapshot of the DRM connectors for the lookups below.  Why it is
    // taken here and not after the scan, and why nothing needs to maintain it,
    // are in take_connector_snapshot().  Not taken when there are no connector
-   // directories, or --f37 says to behave as though there were none: the
-   // per-bus checks then perform no connector lookups to serve.
+   // directories, or force_no_sysfs_connector_directories says to behave as
+   // though there were none: the per-bus checks then perform no connector
+   // lookups to serve.
    bool use_connector_snapshot = sysfs_connector_directories_exist();
    if (use_connector_snapshot)
       take_connector_snapshot();

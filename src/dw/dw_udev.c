@@ -127,7 +127,7 @@ bool    interpret_reported_udev_events = false;
 
 
 /** Minimum seconds between execution statistics reports from #dw_udev_watch(),
- *  0 to report nothing.  Set by --i15.
+ *  0 to report nothing.
  *
  *  A floor, not a period.  The check sits at the top of the poll loop, and
  *  with use_eventfd set -- the default, see dw_common.c -- poll() is given a
@@ -586,12 +586,12 @@ bool dw_udev_watch(int watch_loop_millisec, int * event_busno_loc) {
    bool add_event_detected = false;
 
    while(!found && !terminate_watch_thread) {
-      // Off unless --i15 sets an interval: a full statistics dump per udev
-      // event burst is diagnostic output, not something every libddcutil
-      // client should find in its journal.  When on, report on the first pass,
-      // then no oftener than udev_watch_stats_interval_sec.  Reaching this
-      // point again requires a udev event, so the interval is a floor rather
-      // than a period; see the comment on that global.  Timed on
+      // Off unless udev_watch_stats_interval_sec is set: a full statistics
+      // dump per udev event burst is diagnostic output, not something every
+      // libddcutil client should find in its journal.  When on, report on the
+      // first pass, then no oftener than udev_watch_stats_interval_sec.
+      // Reaching this point again requires a udev event, so the interval is a
+      // floor rather than a period; see the comment on that global.  Timed on
       // CLOCK_BOOTTIME so a suspend counts toward the interval: the elapsed
       // wall time is what makes the report readable in the log.
       uint64_t cur_ns = cur_boot_time_nanosec();
@@ -763,9 +763,9 @@ bool dw_udev_watch(int watch_loop_millisec, int * event_busno_loc) {
       // they run precisely when skip_settling_pauses is false, i.e.
       // when access to /dev/i2c comes from the udev uaccess ACL rather than
       // from group i2c and the inode bits.  So on the uaccess route the
-      // coalesce pause is unreachable, and --i16 has nothing to act on; on the
-      // group i2c route the settling pauses are bypassed and this is the only
-      // pause that runs.
+      // coalesce pause is unreachable, and drain_pause_ms has nothing to act
+      // on; on the group i2c route the settling pauses are bypassed and this
+      // is the only pause that runs.
       //
       // Two logs from one machine show the inversion exactly: with the user in
       // group i2c, 6 coalesce pauses and 0 settling pauses; on the uaccess
