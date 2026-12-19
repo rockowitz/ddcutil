@@ -58,7 +58,7 @@ bool force_sysfs_unreliable = false;
 bool force_sysfs_reliable = false;
 
 // If true, sysfs_connector_directories_exist() returns false, as though the
-// video driver exposed no connectors in sysfs.  Set by --f37.
+// video driver exposed no connectors in sysfs.
 bool force_no_sysfs_connector_directories = false;
 
 // Drivers whose DRM connector attributes are not to be read (option
@@ -230,7 +230,7 @@ bool is_card_connector_dir1(
  *  individual connectors come and go, but not the driver's use of sysfs.
  *
  *  @remark
- *  Always false when force_no_sysfs_connector_directories is set (--f37).
+ *  Always false when force_no_sysfs_connector_directories is set.
  */
 bool sysfs_connector_directories_exist() {
    bool debug = false;
@@ -649,6 +649,50 @@ bool is_sysfs_reliable_for_connector(const char * connector_name) {
    g_snprintf(buf, PATH_MAX, "/sys/class/drm/%s", connector_name);
    char * driver = find_bound_driver(buf, -1);
    result = is_sysfs_reliable_for_driver(driver);
+   free(driver);   // safe if NULL
+
+   DBGTRC_EXECUTED(debug, DDCA_TRC_NONE, "connector_name=%s, returning %s",
+                                         connector_name, sbool(result));
+   return result;
+}
+
+
+/** Reports whether a DRM connector's status attribute says that no display
+ *  is attached, for a driver whose status can be trusted to be current
+ *  whenever its edid attribute is read.
+ *
+ *  @param  connector_name  DRM connector name, e.g. card1-DP-1
+ *  @return true if the driver is i915 or xe and status is "disconnected",
+ *          false otherwise
+ *
+ *  @remark
+ *  xe uses i915's display code.
+ *  @remark
+ *  On i915 the hotplug work sets status before the udev event is sent, in
+ *  both directions, but on disconnect the edid attribute of a DisplayPort
+ *  connector (and of an HDMI connector on display version 11 and later)
+ *  keeps the departed monitor's EDID until the connector is next probed,
+ *  normally by the compositor after it receives the event.  Checking
+ *  status first keeps that stale EDID from being taken as a display.
+ *  @remark
+ *  Not done for other drivers.  amdgpu does not set status in its hotplug
+ *  handling, so status lags as edid does; nouveau clears edid itself.
+ */
+bool sysfs_connector_reports_disconnected(const char * connector_name) {
+   bool debug = false;
+   bool result = false;
+
+   char buf[PATH_MAX];
+   g_snprintf(buf, PATH_MAX, "/sys/class/drm/%s", connector_name);
+   char * driver = find_bound_driver(buf, -1);
+   if ( (streq(driver, "i915") || streq(driver, "xe")) &&     // streq() handles NULL
+        !is_sysfs_drm_ignored_for_driver(driver) )
+   {
+      char * status = NULL;
+      GET_ATTR_TEXT(&status, "/sys/class/drm", connector_name, "status");
+      result = streq(status, "disconnected");
+      free(status);
+   }
    free(driver);   // safe if NULL
 
    DBGTRC_EXECUTED(debug, DDCA_TRC_NONE, "connector_name=%s, returning %s",
