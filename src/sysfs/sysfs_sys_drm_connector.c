@@ -75,7 +75,11 @@ GPtrArray * sys_drm_connectors = NULL;  // Sys_Drm_Connector
  *
  * Note this serializes searching against rebuilding, but cannot protect a
  * Sys_Drm_Connector pointer after the finder that returned it has released
- * the lock.  See claude_changes.txt.
+ * the lock: the display watch thread can then delete the instance or rebuild
+ * the array, freeing it.  A caller must either hold the lock for as long as
+ * it uses the pointer, or use a helper that copies the wanted field out under
+ * the lock, such as find_drm_connector_name_by_busno(),
+ * get_drm_connector_name_by_edid(), or sys_drm_get_busno_by_connector_name().
  */
 GRecMutex sys_drm_connectors_mutex;
 
@@ -583,8 +587,24 @@ remove_sys_drm_connector_by_busno(int busno) {
  *  driver has in fact retained survives the call.  Two costs come with that:
  *  the whole /sys/class/drm tree is walked and every EDID reparsed, and any
  *  i2c_busno this program deduced rather than read from sysfs is discarded,
- *  for every connector and not just the removed one.  See the comparison in
- *  claude_changes.txt.
+ *  for every connector and not just the removed one.
+ *
+ *  Compared with #remove_sys_drm_connector_by_busno():
+ *  - The rebuild does not depend on knowing the bus number.  The delete finds
+ *    the instance by i2c_busno, which is -1 unless the driver published the
+ *    bus/connector mapping or this program deduced it (nvidia publishes none),
+ *    so there it can silently leave the stale instance in place.  The rebuild
+ *    drops it regardless, since its connector directory is gone from sysfs.
+ *  - The rebuild discards every deduced i2c_busno, which on nvidia is the
+ *    entire mapping, so later lookups fall back to an EDID search.  The
+ *    delete touches only the one instance.
+ *  - The rebuild reports what sysfs says; the delete removes unconditionally
+ *    because the bus went away.  Where they differ, the rebuild is right.
+ *  - Cost does not decide it: on an i915 machine with 7 connectors, all
+ *    syscalls under /sys/class/drm for a detect run totaled about 1.5 ms.
+ *    But a driver whose status read forces a detect probe would make the
+ *    walk slower, and an unplug removing several buses rebuilds once per bus.
+ *  #drop_sys_drm_connector_for_removed_bus() combines the two.
  *
  *  @param  busno  I2C bus number of the removed bus
  *  @return true if no connector names that bus once the rebuild is done
