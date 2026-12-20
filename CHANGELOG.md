@@ -188,6 +188,9 @@ minor bug fixes for specific situations.
   were specified.
 - EDID hex dumps, e.g. in the output of **detect --verbose**, were not indented.
   (Broken since release 2.2.0.)
+- **vcpinfo --brief** reported MCCS 2.0 feature names, which differ for some
+  features from the names in the normal **vcpinfo** output.
+  (Broken since release 2.2.0.)
 
 ### Shared Library
 
