@@ -663,8 +663,9 @@ dnl 1) appends to xxx_CFLAGS and xxx_LIBS the output of pkg-config --cflags|--li
 dnl 2) if no action-if-false branch defined, pkg_check_modules terminates execution if not found
 
 dnl 9/2017: need >= 2.32 for g_thread_...() functions
-PKG_CHECK_MODULES(GLIB,  glib-2.0 >= 2.40) 
-required_packages="$required_packages glib-2.0 >= 2.40"
+dnl 12/2026: need >= 2.54 for g_ptr_array_find()
+PKG_CHECK_MODULES(GLIB,  glib-2.0 >= 2.54) 
+required_packages="$required_packages glib-2.0 >= 2.54"
 PKG_CHECK_MODULES(JANSSON, jansson >= 2.0)
 required_packages="$required_packages jansson >= 2.0"
 PKG_CHECK_MODULES(ACL, libacl,
