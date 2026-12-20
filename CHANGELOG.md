@@ -25,7 +25,7 @@ minor bug fixes for specific situations.
   subsequent bus checks which read the EDID do not attempt to write 0 to slave
   address x30. Command **detect --verbose** line "I2C address 0x30 (EDID 
   block#) responsive" now reports whether that write succeeded.  If the EDID
-  was obtained from sysfs, no write occurred and the line reports Not Set.  
+  was obtained from sysfs, no write occurred and the line reports "not set".  
   Issue #626.
 - Use a combined I2C_RDWR transaction to read the EDID when it is safe to do
   so. Trying to read the EDID with amdgpu on a /dev/i2c bus for which no EDID 
@@ -166,6 +166,11 @@ minor bug fixes for specific situations.
 - Clearer error message for unsupported USB feature.  Issue #666.
 - Double free in **terminate_i2c_bus_base()**, which was fatal at termination.
 - Fixed a typo that caused **i2c_check_open_bus_alive()** to never use the sysfs edid. 
+- With drivers i915 and xe, the sysfs edid attribute of a disconnected DisplayPort
+  connector (and, on newer Intel GPUs (display version 11 and later), of an HDMI
+  connector) can retain the EDID of the departed monitor until the connector is
+  next probed.  For these drivers, the connector's status attribute is checked
+  first, and the edid attribute is not used if the status is "disconnected".
 - Buses are now only skipped as unmapped when the bus's own adapter publishes
   bus numbers. Before, iGPU + nouveau found no displays. Pull Request #646.
 - A user defined feature file for a monitor changed the feature names and values
@@ -174,6 +179,15 @@ minor bug fixes for specific situations.
   **g_error_free()**. Prior to glib 2.76 (e.g. Ubuntu 22.04), this could cause an
   abort if an invalid command option was specified. Unit test test_cmd_parser_goption
   aborted with "free(): invalid pointer" with glib < 2.76 (e.g. Ubuntu 22.04)
+- Command **loadvcp** aborted with an assertion failure in 
+  **ddc_test_display_ref_by_selector()** when the monitor in the dump file was
+  found.  The display selector built from the file's EDID did not record the
+  EDID's length.
+- Option ***--edid*** with a value that is not a hex string caused a segfault.
+  With a value given in the ***...*** suffix form, more bytes were copied than
+  were specified.
+- EDID hex dumps, e.g. in the output of **detect --verbose**, were not indented.
+  (Broken since release 2.2.0.)
 
 ### Shared Library
 
@@ -216,6 +230,9 @@ The released library file is libddcutil.so.5.6.3.
   DRM_MODE_CONNECTOR_SPI undeclared.
 - The minimum libdrm version is now 2.4.95, the first that defines all of the
   DSI, DPI, and WRITEBACK connector types.
+- The minimum glib version is now 2.54, the first that provides 
+  **g_ptr_array_find()**.  With the previous minimum of 2.40, configure accepted
+  glib versions with which the build failed.
 - Missing #include <stdint.h> in timestamp.h.
 
 ## [3.0.2] 2026-09-23
