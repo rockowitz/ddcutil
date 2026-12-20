@@ -399,8 +399,19 @@ app_vcpinfo(Parsed_Cmd * parsed_cmd)
    else {
       bool saved_prefix_report_output = rpt_set_ornamentation_enabled(false);
 
-      if ( get_output_level() <= DDCA_OL_TERSE)
-         report_dyn_feature_set(fset, 0);
+      if ( get_output_level() <= DDCA_OL_TERSE) {
+         // Use the same feature names as the normal output, not the
+         // version specific names in the Display_Feature_Metadata records
+         int ct =  dyn_get_feature_set_size(fset);
+         for (int ndx = 0; ndx < ct; ndx++) {
+            Display_Feature_Metadata * dfm = g_ptr_array_index(fset->members_dfm, ndx);
+            VCP_Feature_Table_Entry * pentry = vcp_find_feature_by_hexid(dfm->feature_code);
+            char * feature_name = (pentry)
+                                     ? get_non_version_specific_feature_name(pentry)
+                                     : dfm->feature_name;
+            rpt_vstring(0, "VCP code: %02X: %s", dfm->feature_code, feature_name);
+         }
+      }
       else {
 #ifdef OLD
          int ct = get_vcp_feature_set_size(fset);
