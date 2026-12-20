@@ -399,13 +399,15 @@ static bool parse_display_identifier(
       if (parsing_ok) {
          Byte * pba = NULL;
          int bytect = hhs_to_byte_array(edidwork, &pba);
-         if (bytect == 0 || bytect > 128) {
+         // hhs_to_byte_array() returns -1, leaving pba NULL, if edidwork is not hex
+         if (bytect < 1 || bytect > 128) {
             EMIT_PARSER_ERROR(errmsgs,  "Invalid EDID hex string");
             parsing_ok = false;
          }
          else {
-            parsed_cmd->dsel->edidbytes = malloc(128);
-            memcpy(parsed_cmd->dsel->edidbytes, pba, 128);
+            // pba holds only bytect bytes when the "..." suffix form is used
+            parsed_cmd->dsel->edidbytes = calloc(1, 128);
+            memcpy(parsed_cmd->dsel->edidbytes, pba, bytect);
             parsed_cmd->dsel->edidbytect = bytect;
          }
          free(pba);
