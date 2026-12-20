@@ -191,6 +191,10 @@ minor bug fixes for specific situations.
 - **vcpinfo --brief** reported MCCS 2.0 feature names, which differ for some
   features from the names in the normal **vcpinfo** output.
   (Broken since release 2.2.0.)
+- With asynchronous display detection, **detect --verbose** reported messages
+  of the form "Feature 0xNN should not exist, but the monitor reports it as valid",
+  which are meant to be suppressed during detection.  Since release 2.2.0 they
+  were also prefixed by a function name.
 
 ### Shared Library
 
