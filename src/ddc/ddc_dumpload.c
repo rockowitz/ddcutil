@@ -488,6 +488,7 @@ loadvcp_by_dumpload_data(
       // rpt_str( "edid",         NULL, pdata->edidstr,      2);
       int bytect =  hhs_to_byte_array(pdata->edidstr, &dsel->edidbytes);
       assert(bytect == 128);
+      dsel->edidbytect = bytect;
 
       Display_Ref * dref = ddc_find_display_ref_by_selector(dsel);
       dsel_free(dsel);
