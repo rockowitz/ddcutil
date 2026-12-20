@@ -115,6 +115,13 @@ threaded_initial_checks_by_dref(gpointer data) {
    TRACED_ASSERT(memcmp(dref->marker, DISPLAY_REF_MARKER, 4) == 0 );
    DBGTRC_STARTING(debug, TRACE_GROUP, "dref = %s", dref_repr_t(dref) );
 
+   // A new thread starts with the default per-thread settings, not those the
+   // caller adjusted for the scan.  As in ddc_detect_all_displays(), verbose
+   // output is distracting within scans.  No need to restore, the thread ends.
+   if (get_output_level() == DDCA_OL_VERBOSE)
+      set_output_level(DDCA_OL_NORMAL);
+   rpt_set_ornamentation_enabled(false);
+
    Error_Info * erec = ddc_initial_checks_by_dref(dref, false);
    ERRINFO_FREE_WITH_REPORT(erec, debug);
    DBGTRC_DONE(debug, TRACE_GROUP, "Returning NULL. dref = %s,", dref_repr_t(dref) );
