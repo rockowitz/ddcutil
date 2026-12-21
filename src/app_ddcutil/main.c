@@ -469,7 +469,9 @@ master_initializer(Parsed_Cmd * parsed_cmd) {
    Error_Info * submaster_errs = submaster_initializer(parsed_cmd);  // shared with libddcutil
    if (submaster_errs) {
       submaster_errs = errinfo_squash(submaster_errs);
+      bool saved_prefix_report_output = rpt_set_ornamentation_enabled(false);
       errinfo_report_details(submaster_errs, 0);
+      rpt_set_ornamentation_enabled(saved_prefix_report_output);
 #ifdef OLD
       if (submaster_errs->cause_ct == 0) {
          if (submaster_errs->detail)
