@@ -1136,8 +1136,10 @@ main(int argc, char *argv[]) {
       goto bye;
 
    if (parsed_cmd->cmd_id == CMDID_NOOP) {
+      bool saved_prefix_report_output = rpt_set_ornamentation_enabled(false);
       rpt_vstring(0, "Executing options only");
       rpt_nl();
+      rpt_set_ornamentation_enabled(saved_prefix_report_output);
    }
 
    if (parsed_cmd->flags&CMD_FLAG_SHOW_SETTINGS)
