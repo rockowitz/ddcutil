@@ -2290,7 +2290,6 @@ parse_command(
          assert(cmdInfo_settings);
          assert(cmdInfo_noop);
          if (cmdInfo->cmd_id == cmdInfo_settings->cmd_id) {
-            DBG("processing setttings");
             cmdInfo = cmdInfo_noop;
             parsed_cmd->flags |= CMD_FLAG_SHOW_SETTINGS;
          }
