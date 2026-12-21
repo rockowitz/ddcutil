@@ -126,6 +126,10 @@ minor bug fixes for specific situations.
   in favor of ***--ignore-mmid***.
 - Option ***--skip-ddc-checks*** now ignores check of x37 as well as DDC
   communication tests.  Issue #626.
+- **getvcp --terse** reports extended non-continuous features (user defined
+  features with attribute XNC) as "VCP xx XNC x<sh> x<sl>".  Previously the
+  tag was "SNC", the same as for simple non-continuous features, which report
+  a single value.
 - Performance
   - Default max wait time when opening a /dev/i2c device decreased from 1000 ms 
     to 100 ms.
