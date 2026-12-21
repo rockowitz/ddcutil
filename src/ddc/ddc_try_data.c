@@ -336,7 +336,7 @@ static inline void ddc_report_max_tries_for_op(Retry_Operation op, char * title,
    rpt_vstring(depth, "%-32s   %6d %8d %7d %7d",
                title,
                td.maxtries,
-               INITIAL_MAX_WRITE_ONLY_EXCHANGE_TRIES,
+               default_maxtries[op],
                td.lowest_maxtries,
                td.highest_maxtries);
 }
@@ -354,7 +354,7 @@ void ddc_report_max_tries(int depth) {
    ddc_report_max_tries_for_op(WRITE_ONLY_TRIES_OP,"Write only exchange tries:",       depth);
    ddc_report_max_tries_for_op(WRITE_READ_TRIES_OP,"Write read exchange tries:",       depth);
    ddc_report_max_tries_for_op(MULTI_PART_READ_OP, "Multi-part read exchange tries:",  depth);
-   ddc_report_max_tries_for_op(MULTI_PART_WRITE_OP,"Multi-part_write exchange tries:", depth);
+   ddc_report_max_tries_for_op(MULTI_PART_WRITE_OP,"Multi-part write exchange tries:", depth);
    rpt_nl();
 }
 
