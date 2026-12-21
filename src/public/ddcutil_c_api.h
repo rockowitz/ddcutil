@@ -1730,7 +1730,7 @@ ddca_set_non_table_vcp_value(
      );
 
 /** Sets a non-table VCP value by specifying its high and low bytes individually.
- *  Unlike #ddca_set_not_table_vcp_value(), the function never performs verification.
+ *  Unlike #ddca_set_non_table_vcp_value(), the function never performs verification.
  *
  *  @param[in]   ddca_dh             display handle
  *  @param[in]   feature_code        feature code
