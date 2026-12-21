@@ -2319,7 +2319,7 @@ parse_command(
 
          if (parsing_ok && parsed_cmd->cmd_id == CMDID_GETVCP
                         && (parsed_cmd->flags & CMD_FLAG_WO_ONLY) ) {
-            fprintf(stdout, "Ignoring option --wo-only\n");
+            fprintf(stdout, "Ignoring option --wo\n");
             parsed_cmd->flags &= ~CMD_FLAG_WO_ONLY;
          }
 
