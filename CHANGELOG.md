@@ -514,7 +514,7 @@ to excessive i2c permission checks"
     displays.
 
 
-## [2.2.7] 2025-05-08
+## [2.2.7] 2026-05-08
 
 #### EACCES Errors
 
