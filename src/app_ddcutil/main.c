@@ -1332,7 +1332,11 @@ main(int argc, char *argv[]) {
 #ifdef ENABLE_USB
       // DBGMSG("Processing command chkusbmon...\n");
       DBGTRC_NOPREFIX(main_debug, TRACE_GROUP, "Processing command CHKUSBMON...");
-      bool is_monitor = (parsed_cmd->flags&CMD_FLAG_ENABLE_USB) && check_usb_monitor( parsed_cmd->args[0] );
+      bool is_monitor = false;
+      if (parsed_cmd->flags&CMD_FLAG_ENABLE_USB)
+         is_monitor = check_usb_monitor( parsed_cmd->args[0] );
+      else if (get_output_level() >= DDCA_OL_VERBOSE)
+         f0printf(fout(), "USB connected monitor support is disabled.  Use option --enable-usb.\n");
       main_rc = (is_monitor) ? EXIT_SUCCESS : EXIT_FAILURE;
 #else
       main_rc = EXIT_FAILURE;

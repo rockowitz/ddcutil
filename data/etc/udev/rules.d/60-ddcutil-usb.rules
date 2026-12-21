@@ -20,5 +20,5 @@
 # ddcutil is installed.  The -v option produces informational messages.
 # These are lost when the rule is normally executed by udev, but can be 
 # helpful when rules are tested using the "udevadm test" command. 
-# SUBSYSTEM=="usbmisc",  KERNEL=="hiddev*", PROGRAM="/usr/bin/ddcutil chkusbmon $env{DEVNAME} -v", TAG+="uaccess"
+# SUBSYSTEM=="usbmisc",  KERNEL=="hiddev*", PROGRAM="/usr/bin/ddcutil --enable-usb chkusbmon $env{DEVNAME} -v", TAG+="uaccess"
 
