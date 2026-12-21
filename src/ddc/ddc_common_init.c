@@ -251,7 +251,7 @@ STATIC void init_ignored_display_models(Parsed_Cmd * parsed_cmd, GPtrArray * err
          bool found = ignore_mmk_by_string(cur_mmid);
          if (!found)
             g_ptr_array_add(errinfo_accumulator,
-                  errinfo_new(DDCRC_CONFIG_ERROR, "Invalid mmid: %s", cur_mmid));
+                  ERRINFO_NEW(DDCRC_CONFIG_ERROR, "Invalid mmid: %s", cur_mmid));
       }
    }
    if (debug)
