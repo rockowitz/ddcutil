@@ -199,6 +199,9 @@ minor bug fixes for specific situations.
   of the form "Feature 0xNN should not exist, but the monitor reports it as valid",
   which are meant to be suppressed during detection.  Since release 2.2.0 they
   were also prefixed by a function name.
+- The "Maxtries Settings" table reported by option ***--stats*** showed the
+  default try count for write-only operations as the default for every operation
+  type. (Broken since release 2.0.0.)
 
 ### Shared Library
 
