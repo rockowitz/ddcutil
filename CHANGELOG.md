@@ -220,8 +220,8 @@ The released library file is libddcutil.so.5.6.3.
 #### Shared Library Fixes
 
 - The syslog level specified on **ddca_init2()** was overridden by the 
-  libddcutil default (DDCA_Syslog_Notice).  Pull Request #650.
-- An argument of type LOG_INFO was passed when DDCA_Syslog_Info was required,
+  libddcutil default (DDCA_SYSLOG_NOTICE).  Pull Request #650.
+- An argument of type LOG_INFO was passed when DDCA_SYSLOG_INFO was required,
   causing information messages to be written to the syslog as warnings.
   Pull Request #649.
 - Resolve DDCA_Display_Ref to Display_Ref by table lookup rather than by
