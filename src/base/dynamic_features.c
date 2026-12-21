@@ -637,7 +637,7 @@ create_dynamic_features_rec(
       ADD_ERROR(-1, "Missing MFG_ID");
 
    if (!model_name_seen)
-      ADD_ERROR(-1, "Missing MODEL_NAME");
+      ADD_ERROR(-1, "Missing MODEL");
 
    if (!product_code_seen)
       ADD_ERROR(-1, "Missing PRODUCT_CODE");
