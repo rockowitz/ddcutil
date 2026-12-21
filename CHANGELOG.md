@@ -202,6 +202,9 @@ minor bug fixes for specific situations.
 - The "Maxtries Settings" table reported by option ***--stats*** showed the
   default try count for write-only operations as the default for every operation
   type. (Broken since release 2.0.0.)
+- An invalid monitor model id given to option ***--ignore-mmid*** (or
+  ***--disable-ddc***) was reported as only the model id, without the
+  explanation "Invalid mmid". (Broken since release 2.2.0.)
 
 ### Shared Library
 
