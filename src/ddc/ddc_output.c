@@ -660,7 +660,7 @@ ddc_get_formatted_value_for_dfm(
                feature_code, pvalrec->val.c_nc.sl);
             }
             else if (vflags & DDCA_EXTENDED_NC) {
-               snprintf(buf, 200, "VCP %02X SNC x%02x x%02x",
+               snprintf(buf, 200, "VCP %02X XNC x%02x x%02x",
                feature_code, pvalrec->val.c_nc.sh, pvalrec->val.c_nc.sl);
             }
             else {
