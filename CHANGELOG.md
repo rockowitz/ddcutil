@@ -205,6 +205,11 @@ minor bug fixes for specific situations.
 - An invalid monitor model id given to option ***--ignore-mmid*** (or
   ***--disable-ddc***) was reported as only the model id, without the
   explanation "Invalid mmid". (Broken since release 2.2.0.)
+- The sample rule in /usr/share/ddcutil/data/60-ddcutil-usb.rules that uses
+  command **chkusbmon** never matched, because **chkusbmon** always fails unless
+  option ***--enable-usb*** is in effect.  The rule now specifies ***--enable-usb***.
+  With option ***--verbose***, **chkusbmon** now reports that USB support is
+  disabled. (Broken since release 2.2.0.)
 
 ### Shared Library
 
