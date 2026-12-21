@@ -681,7 +681,7 @@ at login.
 #### Changed
 
 - Use up to date macros in Autotools configuration file configure.ac: 
-  AC_SYSTEM_EXTENSIONS, AC_PROG_CC conditionally replaces AC_PROG_C99.
+  AC_SYSTEM_EXTENSIONS, AC_PROG_CC conditionally replaces AC_PROG_CC_C99.
 - Allow VCP feature numbers to be specified as a single hex digit, 
   e.g. "getvcp 2".
 
