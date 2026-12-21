@@ -2001,9 +2001,9 @@ parse_command(
    parsed_cmd->syslog_level = syslog_level0;
 
    if (i2c_source_addr_work) {
-      int ival;
+      int ival = 0;
       bool ok = parse_int_work(i2c_source_addr_work, &ival, errmsgs);
-      if (ival < 0 || ival > 255) {
+      if (ok && (ival < 0 || ival > 255)) {
          EMIT_PARSER_ERROR(errmsgs, "Source address must be a single byte value");
          ok = false;
       }
