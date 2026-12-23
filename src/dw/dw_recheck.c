@@ -409,12 +409,10 @@ gpointer dw_manager_recheck_thread_func(gpointer data) {
       // if so, note its return value and remove it from worker_threads array
       GThread * done_worker = NULL;
       while ((done_worker = g_async_queue_try_pop(finished_worker_queue)) != NULL) {
-         gpointer retval = g_thread_join(done_worker);   // returns immediately; done_worker already finished
-         Recheck_Queue_Entry * rqe = (Recheck_Queue_Entry*) retval;
-         DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Joined terminated worker thread %p, retval=%p", done_worker, retval);
-         free(rqe);
          g_ptr_array_remove(worker_threads, done_worker);
-         g_thread_unref(done_worker);
+         gpointer retval = g_thread_join(done_worker);   // consumes the thread reference
+         Recheck_Queue_Entry * rqe = (Recheck_Queue_Entry*) retval;
+         free(rqe);
       }
 
       Recheck_Queue_Entry* rqe = g_async_queue_timeout_pop(recheck_queue, pop_interval_micros);
@@ -434,13 +432,13 @@ gpointer dw_manager_recheck_thread_func(gpointer data) {
          GThread* worker_thread = g_ptr_array_index(worker_threads, 0);
          gpointer retval = g_thread_join(worker_thread);   // returns eventually
          Recheck_Queue_Entry * rqe = (Recheck_Queue_Entry*) retval;
-         DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Joined terminated worker thread %p, retval=%p", worker_thread, retval);
          free(rqe);
          g_ptr_array_remove_index(worker_threads, 0);
-         g_thread_unref(worker_thread);
    }
 
    g_ptr_array_free(worker_threads, true);
+   g_async_queue_unref(finished_worker_queue);
+   finished_worker_queue = NULL;
 
    dw_free_recheck_displays_data(rdd);   // actually just a free()
    DBGTRC_DONE(debug, TRACE_GROUP, "terminating recheck manager thread");
