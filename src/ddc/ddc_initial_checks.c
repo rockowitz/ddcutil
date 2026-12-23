@@ -317,7 +317,8 @@ check_supported_feature(Display_Handle *      dh,
    Parsed_Nontable_Vcp_Response* parsed_response_loc = NULL;
    // feature that always exists
    // Byte feature_code = 0x10;
-   // Rechecks reuse the same display reference.
+   // The dref may already hold a summary from an earlier probe (a recheck
+   // probes the same dref again).  Free it before the new probe.
    FREE(dref->communication_error_summary);
    ddc_excp = ddc_get_nontable_vcp_value(dh, feature_code, &parsed_response_loc);
    // may return DDCRC_DISCONNECTED from i2c_check_open_bus_alive()
