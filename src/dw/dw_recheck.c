@@ -364,42 +364,17 @@ gpointer dw_worker_thread_func(gpointer data) {
        DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "after dw_recheck_dref(), dref->flags=%s",
              interpret_dref_flags_t(dref->flags));
 
-       // 5 cases
-       // dref->flags is examined below, so master_dw_mutex must stay held until
-       // that examination is complete, matching every other writer of dref->flags.
-       if (!err) {
-          if (dref->flags&DREF_DDC_COMMUNICATION_WORKING) {
-             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "DDC communication for %s became enabled after %d tries.", dref_repr_t(dref), rqe->sleepctr);
-             retry = false;
-          }
-          else if (rqe->sleepctr >= max_sleepctr) {
-                emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
-                        "ddc did not become enabled for %s after %d retries",
-                         dref_reprx_t(rqe->dref), max_sleepctr);
-                DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "DDC communication for %s did not become enabled after %d tries.", dref_repr_t(dref), rqe->sleepctr);
-            retry = false;
-          }
-          else {
-             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
-                          "ddc still not enabled for %s, retrying at %d tries.  Retrying",
-                          dref_reprx_t(rqe->dref), rqe->sleepctr);
-          }
-       }
-       else {
-          if (ERRINFO_STATUS(err) == DDCRC_DISCONNECTED) {
-             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
-                   "Display %s has become disconnected, will be handled on next iteration of main watch loop");
-             errinfo_free(err);
-             err = NULL;
-             retry = false;
-          }
-          else {
-             // it's a real error
-             ERRINFO_FREE_WITH_REPORT(err, IS_DBGTRC(debug, DDCA_TRC_NONE) ||  is_report_ddc_errors_enabled() );
-             err = NULL;
-          }
-          err = NULL;
-
+       // A failed probe may return either an error or success with the
+       // working flag clear. Both paths must consume the same retry budget.
+       retry = err ? err->status_code != DDCRC_DISCONNECTED
+                   : !(dref->flags & DREF_DDC_COMMUNICATION_WORKING);
+       if (err)
+          ERRINFO_FREE_WITH_REPORT(err, IS_DBGTRC(debug, DDCA_TRC_NONE) || is_report_ddc_errors_enabled());
+       if (retry && rqe->sleepctr >= max_sleepctr) {
+          emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
+                "ddc did not become enabled for %s after %d retries",
+                dref_reprx_t(dref), max_sleepctr);
+          retry = false;
        }
 
        DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Unlocking master_dw_mutex, thread_id = %d", TID());
