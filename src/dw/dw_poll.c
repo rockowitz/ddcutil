@@ -172,16 +172,8 @@ STATIC void dw_process_screen_change_event(
       // detected as an invalid display, and the udev event at power on is the
       // first thing to name its connector.
       //
-      // Standing aside loses nothing that was ever reported: there is no working
-      // display to report gone.  It reports nothing gained either, and that is a
-      // gap rather than a decision.  The bus never left bs_old_buses_w_edid, this
-      // monitor's EDID reading whether it is powered or not, so when it becomes
-      // usable there is no set change, no call to dw_hotplug_change_handler() and
-      // no event.  Measured: switching it on after starting the watch with it off
-      // emits nothing at all.  The event that belongs there is
-      // DDCA_EVENT_DDC_ENABLED from the recheck path, which never examines this
-      // dref -- see the note at the only place rechecks are queued, the add branch
-      // of dw_hotplug_change_handler().
+      // The startup recheck covers a failed VCP probe on a responsive
+      // DDC address. EDID alone is insufficient to schedule a recheck.
       if (honor_named_removal && !GET_DREF_BY_BUSNO(event_busno, /*ignore_invalid*/ true)) {
          DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
                "Stabilization restored /dev/i2c-%d, which has no live display ref."

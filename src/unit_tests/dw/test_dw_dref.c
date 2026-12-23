@@ -37,6 +37,7 @@
 #include "base/i2c_bus_base.h"
 
 #include "dw/dw_dref.h"
+#include "dw/dw_recheck.h"
 
 static int total = 0;
 static int failed = 0;
@@ -130,21 +131,7 @@ static void test_dw_add_and_remove_display_by_businfo(void) {
       CK(ptr_array_contains(all_display_refs, dref));
    }
 
-   // dw_remove_display_by_businfo() looks up the dref via
-   // GET_DREF_BY_BUSNO(busno, /*ignore_invalid*/ true), which skips any
-   // dref with dispno <= 0 -- exactly the DISPNO_INVALID state just
-   // asserted above. So with no further hardware-dependent step to make
-   // DDC communication "working", removal of this still-invalid dref is
-   // not found.
-   Display_Ref * removed_while_invalid = dw_remove_display_by_businfo(businfo);
-   CK(removed_while_invalid == NULL);
-   if (dref)
-      CK(!dref->disconnected);
-
-   // Simulate the dref having since become a valid, numbered display (as
-   // dw_add_display_by_businfo() itself would do had DDC communication been
-   // confirmed working) so the removal path that actually marks a dref
-   // disconnected can be exercised.
+   // Simulate a successful recheck before removing the numbered display.
    if (dref)
       dref->dispno = 5;
    Display_Ref * removed = dw_remove_display_by_businfo(businfo);
@@ -158,6 +145,64 @@ static void test_dw_add_and_remove_display_by_businfo(void) {
    all_display_refs = NULL;
    // businfo->edid was freed by i2c_reset_bus_info() inside dw_remove_display_by_businfo()
    i2c_free_bus_info(businfo);
+}
+
+
+static void test_initial_recheck(void) {
+   I2C_Bus_Info bus = { .flags = I2C_BUS_ADDR_X37 };
+   Display_Ref ref = { .io_path.io_mode = DDCA_IO_I2C,
+                       .dispno = DISPNO_INVALID, .detail = &bus };
+   CK(!dw_needs_initial_recheck(&ref));
+   ref.flags = DREF_DDC_COMMUNICATION_CHECKED;
+   CK(dw_needs_initial_recheck(&ref));
+
+   int excluded[] = {1, DISPNO_PHANTOM, DISPNO_REMOVED, DISPNO_BUSY, DISPNO_DDC_DISABLED};
+   for (guint i = 0; i < G_N_ELEMENTS(excluded); i++) {
+      ref.dispno = excluded[i];
+      CK(!dw_needs_initial_recheck(&ref));
+   }
+   ref.dispno = DISPNO_INVALID;
+   ref.io_path.io_mode = DDCA_IO_USB;
+   CK(!dw_needs_initial_recheck(&ref));
+   ref.io_path.io_mode = DDCA_IO_I2C;
+   ref.flags |= DREF_DDC_COMMUNICATION_WORKING;
+   CK(!dw_needs_initial_recheck(&ref));
+   ref.flags = DREF_DDC_COMMUNICATION_CHECKED;
+   bus.flags = 0;
+   CK(!dw_needs_initial_recheck(&ref));
+   bus.flags = I2C_BUS_ADDR_X37 | I2C_BUS_LVDS_OR_EDP;
+   CK(!dw_needs_initial_recheck(&ref));
+   bus.flags = I2C_BUS_ADDR_X37 | I2C_BUS_APPARENT_LAPTOP;
+   CK(!dw_needs_initial_recheck(&ref));
+   bus.flags = I2C_BUS_ADDR_X37 | I2C_BUS_DDC_DISABLED;
+   CK(!dw_needs_initial_recheck(&ref));
+   bus.flags = I2C_BUS_ADDR_X37;
+   bus.removed = true;
+   CK(!dw_needs_initial_recheck(&ref));
+   bus.removed = false;
+   ref.disconnected = true;
+   ref.detail = NULL;
+   CK(!dw_needs_initial_recheck(&ref));
+}
+
+
+static void test_remove_before_recheck(void) {
+   I2C_Bus_Info * bus = i2c_new_bus_info(105);
+   bus->flags = I2C_BUS_PROBED;
+   bus->edid = make_valid_edid(0x55);
+   all_display_refs = g_ptr_array_new();
+   Display_Ref * ref = dw_add_display_by_businfo(bus);
+   CK(ref != NULL);
+   if (ref) {
+      CK_INT(ref->dispno, DISPNO_INVALID);
+      CK(dw_remove_display_by_businfo(bus) == NULL);
+      CK(ref->disconnected);
+      CK(ref->detail == NULL);
+      CK(!dw_needs_initial_recheck(ref));
+   }
+   g_ptr_array_free(all_display_refs, true);
+   all_display_refs = NULL;
+   i2c_free_bus_info(bus);
 }
 
 
@@ -177,6 +222,8 @@ static void test_dw_remove_display_by_businfo_not_found(void) {
 int main(int argc, char ** argv) {
    setvbuf(stdout, NULL, _IONBF, 0);   // so output survives a crash
 
+   test_initial_recheck();
+   test_remove_before_recheck();
    test_dw_add_display_ref();
    test_dw_add_display_by_businfo_no_edid();
    test_dw_add_and_remove_display_by_businfo();

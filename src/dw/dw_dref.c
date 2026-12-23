@@ -185,6 +185,18 @@ Display_Ref * dw_remove_display_by_businfo(I2C_Bus_Info * businfo) {
 
    int busno = businfo->busno;
    Display_Ref * dref = GET_DREF_BY_BUSNO(busno, /*ignore_invalid*/ true);
+   // An invalid display is invisible to the lookup above but may have a
+   // pending DDC recheck. Retire it before the bus is reset or reused.
+   if (!dref) {
+      GPtrArray * refs = ddc_get_filtered_display_refs(true, false);
+      for (guint i = 0; i < refs->len; i++) {
+         Display_Ref * pending = g_ptr_array_index(refs, i);
+         if (pending->dispno == DISPNO_INVALID && DREF_IO_MODE(pending) == DDCA_IO_I2C &&
+             DREF_BUSNO(pending) == busno)
+            mark_display_ref_disconnected(pending);
+      }
+      g_ptr_array_free(refs, true);
+   }
    i2c_reset_bus_info(businfo);
    char buf[100];
    g_snprintf(buf, 100, "Removing connected display on bus %d", busno);

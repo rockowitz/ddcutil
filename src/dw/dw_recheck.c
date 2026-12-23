@@ -104,16 +104,41 @@ init_recheck_queue() {
 }
 
 
+// Both the producer and consumer must have stopped. Redetection frees
+// the display refs held by any entries the manager did not pick up.
+void dw_clear_recheck_queue(void) {
+   Recheck_Queue_Entry * entry;
+   while ((entry = g_async_queue_try_pop(recheck_queue)) != NULL)
+      dw_free_recheck_queue_entry(entry);
+}
+
+
 static void destroy_recheck_queue() {
    bool debug = false;
    DBGTRC_EXECUTED(debug, TRACE_GROUP,"recheck_queue=%p", recheck_queue);
    if (recheck_queue) {
-      Recheck_Queue_Entry * rqe;
-      while ((rqe = g_async_queue_try_pop(recheck_queue)) != NULL)
-         dw_free_recheck_queue_entry(rqe);
+      dw_clear_recheck_queue();
       g_async_queue_unref(recheck_queue);
       recheck_queue = NULL;
    }
+}
+
+
+// The initial scan may see EDID and a responsive DDC address before
+// Get VCP works. EDID can then stay present without any hotplug event.
+bool dw_needs_initial_recheck(Display_Ref * dref) {
+   if (DREF_IO_MODE(dref) != DDCA_IO_I2C || dref->dispno != DISPNO_INVALID ||
+       !(dref->flags & DREF_DDC_COMMUNICATION_CHECKED) ||
+       (dref->flags & (DREF_DDC_COMMUNICATION_WORKING | DREF_TRANSIENT | DREF_MMK_IGNORED | DREF_DDC_BUSY)))
+      return false;
+
+   g_mutex_lock(&dref->disconnect_mutex);
+   I2C_Bus_Info * bus = dref->detail;
+   bool candidate = !dref->disconnected && bus && !bus->removed &&
+                    (bus->flags & I2C_BUS_ADDR_X37) &&
+                    !(bus->flags & (I2C_BUS_LAPTOP | I2C_BUS_DDC_DISABLED));
+   g_mutex_unlock(&dref->disconnect_mutex);
+   return candidate;
 }
 
 
@@ -283,7 +308,9 @@ dw_recheck_and_emit( Recheck_Queue_Entry* rqe) {
           emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
               "ddc became enabled for %s after %ld milliseconds",
                dref_reprx_t(dref), NANOS2MILLIS(cur_realtime_nanosec() - rqe->initial_ts_nanos));
+          g_mutex_lock(&all_display_refs_mutex);
           dref->dispno = ++dispno_max;
+          g_mutex_unlock(&all_display_refs_mutex);
 
           DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "locking process_event_mutex");
           g_mutex_lock(&process_event_mutex);
