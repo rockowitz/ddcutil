@@ -12,6 +12,7 @@
 
 #include "public/ddcutil_types.h"
 
+#include "util/dbus_util.h"
 #include "util/timestamp.h"
 #include "util/traced_function_stack.h"
 
@@ -178,6 +179,36 @@ STATIC void dw_defer_recheck_while_event_pending() {
 }
 
 
+// Both recheck algorithms wait outside master_dw_mutex so the watch thread
+// can process hotplug events. Only a successful caller owns the mutex.
+bool dw_lock_for_recheck(Display_Ref * dref) {
+   while (!terminate_watch_thread) {
+      dw_defer_recheck_while_event_pending();
+      dw_wait_while_sleep_cycle_open();
+      if (terminate_watch_thread)
+         return false;
+
+      g_mutex_lock(&master_dw_mutex);
+#ifdef USE_DBUS
+      // PrepareForSleep may have arrived while we waited for the mutex.
+      if (ldbus_in_open_sleep_cycle(NULL)) {
+         g_mutex_unlock(&master_dw_mutex);
+         continue;
+      }
+#endif
+      g_mutex_lock(&dref->disconnect_mutex);
+      bool disconnected = dref->disconnected;
+      g_mutex_unlock(&dref->disconnect_mutex);
+      if (!terminate_watch_thread && !disconnected)
+         return true;
+
+      g_mutex_unlock(&master_dw_mutex);
+      return false;
+   }
+   return false;
+}
+
+
 /** Perform initial checks on a Display_Ref being rechecked.
  *
  *  Locks the display ref, performs initial checks,
@@ -326,17 +357,9 @@ gpointer dw_worker_thread_func(gpointer data) {
     while (!terminate_watch_thread && retry) {
        int sleep_ms = retry_thread_sleep_factor_millisec * (1 << rqe->sleepctr);
        dw_split_sleep(sleep_ms);
-       if (terminate_watch_thread) {
+       if (!dw_lock_for_recheck(dref))
           break;
-       }
 
-       dw_defer_recheck_while_event_pending();
-       if (terminate_watch_thread) {
-          break;
-       }
-
-       DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Locking master_dw_mutex, thread_id = %d", TID());
-       g_mutex_lock(&master_dw_mutex);   // needed?
        Error_Info * err = dw_recheck_and_emit(rqe);
        DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "after dw_recheck_dref(), dref->flags=%s",
              interpret_dref_flags_t(dref->flags));
@@ -536,18 +559,13 @@ gpointer dw_recheck_displays_func(gpointer data) {
          continue;
       }
 
-      dw_defer_recheck_while_event_pending();
-      if (terminate_watch_thread) {
+      Display_Ref * dref = rqe->dref;
+      if (!dw_lock_for_recheck(dref)) {
          dw_free_recheck_queue_entry(rqe);
-         break;
+         continue;
       }
 
-      DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Locking master_dw_mutex, thread_id = %d", TID());
-      g_mutex_lock(&master_dw_mutex);
-
-      Display_Ref * dref = rqe->dref;
-      // DBGMSG("   rechecking %s", dref_repr_t(dref));
-      Error_Info * err = dw_recheck_dref(dref);    // <===
+      Error_Info * err = dw_recheck_dref(dref);
       DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "after dw_recheck_dref(), dref->flags=%s",
             interpret_dref_flags_t(dref->flags));
       // dbgrpt_display_ref(dref,false,2);
