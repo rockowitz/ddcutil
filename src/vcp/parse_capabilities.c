@@ -259,8 +259,9 @@ update_validity(
  *  preallocted ByteBitFlag instance
  *
  *  @remark
- *  On every monitor tested, the values are separated by spaces.
- *  However, per the Access Bus spec, Section 7, values need not be separated by spaces,
+ *  On most monitors, the values are separated by spaces. However, some
+ *  monitors do not separate values by spaces (MSI G27C6, AOC C24G2).
+ *  Per the Access Bus spec, Section 7, values need not be separated by spaces,
  *  e.g. 010203 is valid
  */
 static Byte_Value_Array parse_cmds_segment(

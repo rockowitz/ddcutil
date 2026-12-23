@@ -100,6 +100,59 @@ static void test_bva(void) {
    bva_free(bva);
 }
 
+static void ck_bytehex_list(char * hex, bool expected_ok, char * expected_values) {
+   Byte_Value_Array bva = bva_create();
+   bool ok = bva_store_bytehex_list(bva, hex, strlen(hex));
+   char * values = bva_as_string(bva, true, " ");
+   total++;
+   if (ok != expected_ok || strcmp(values, expected_values) != 0) {
+      failed++;
+      printf("FAIL  bva_store_bytehex_list(\"%s\") -> %s, \"%s\", expected %s, \"%s\"\n",
+             hex, ok ? "true" : "false", values,
+             expected_ok ? "true" : "false", expected_values);
+   }
+   free(values);
+   bva_free(bva);
+}
+
+
+static void test_store_bytehex_list(void) {
+   // values separated by spaces
+   ck_bytehex_list("",          true,  "");
+   ck_bytehex_list("0F",        true,  "0f");
+   ck_bytehex_list("11 12 0F",  true,  "11 12 0f");
+   ck_bytehex_list(" 11  12 ",  true,  "11 12");
+   ck_bytehex_list("1 4 5",     true,  "01 04 05");     // single digit values
+
+   // values not separated by spaces
+   ck_bytehex_list("0104",      true,  "01 04");
+   ck_bytehex_list("11120F",    true,  "11 12 0f");
+   ck_bytehex_list("11120f",    true,  "11 12 0f");
+   ck_bytehex_list("01 0203 4", true,  "01 02 03 04");  // mixed
+
+   // invalid values are reported, valid values preceding them are kept
+   ck_bytehex_list("GG",        false, "");
+   ck_bytehex_list("01 GG",     false, "01");
+   ck_bytehex_list("01GG",      false, "01");
+   ck_bytehex_list("GG01",      false, "");
+   ck_bytehex_list("ABC",       false, "");             // odd length, ambiguous
+
+   // only the first len characters are examined
+   Byte_Value_Array bva = bva_create();
+   CK(bva_store_bytehex_list(bva, "11120F)FF", 6));
+   CK_INT(bva_length(bva), 3);
+   bva_free(bva);
+
+   // same parsing, but stored in a Bit_Set_256
+   Bit_Set_256 bits = EMPTY_BIT_SET_256;
+   CK(store_bytehex_list("11120F", 6, &bits, bs256_appender));
+   CK_INT(bs256_count(bits), 3);
+   CK(bs256_contains(bits, 0x11));
+   CK(bs256_contains(bits, 0x12));
+   CK(bs256_contains(bits, 0x0f));
+}
+
+
 static void test_bs256(void) {
    Bit_Set_256 s = EMPTY_BIT_SET_256;
    CK_INT(bs256_count(s), 0);
@@ -270,6 +323,7 @@ int main(int argc, char ** argv) {
    setvbuf(stdout, NULL, _IONBF, 0);   // so output survives a crash
 
    test_bva();
+   test_store_bytehex_list();
    test_bs256();
    test_vnt();
    test_buffer();

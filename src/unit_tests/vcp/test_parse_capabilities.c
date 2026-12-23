@@ -133,6 +133,84 @@ static void test_feature_with_values(void) {
 }
 
 
+static Capabilities_Feature_Record *
+find_feature(Parsed_Capabilities * pcaps, Byte feature_id) {
+   for (int ndx = 0; ndx < pcaps->vcp_features->len; ndx++) {
+      Capabilities_Feature_Record * vfr = g_ptr_array_index(pcaps->vcp_features, ndx);
+      if (vfr->feature_id == feature_id)
+         return vfr;
+   }
+   return NULL;
+}
+
+
+static void ck_feature_values(
+      Parsed_Capabilities * pcaps,
+      Byte                  feature_id,
+      const char *          expected)
+{
+   Capabilities_Feature_Record * vfr = find_feature(pcaps, feature_id);
+   CK(vfr != NULL);
+   if (vfr) {
+      CK(vfr->valid_values);
+      CK(vfr->values != NULL);
+      if (vfr->values) {
+         char * values = bva_as_string(vfr->values, true, " ");
+         CK_STR(values, expected);
+         free(values);
+      }
+   }
+}
+
+
+static void test_values_not_separated_by_spaces(void) {
+   // Capabilities string reported by MSI G27C6.  Neither the feature codes, the
+   // feature values, nor the commands are separated by spaces.
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)type(lcd)model(G27C6)cmds(010203070C4EF3E3)"
+         "vcp(020405080B0C101214(0506080B)16181A6C6E70ACAEB6C0C6C8C9CA"
+         "CC(0102030405060708090A0C0D0F18192325)D6(0104)DF60(11120F)FF)"
+         "mswhql(1)mccs_ver(2.1)asset_eep(32)mpu_ver(01))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->messages->len, 0);
+      CK_STR(pcaps->model, "G27C6");
+      CK_STR(pcaps->mccs_version_string, "2.1");
+
+      CK(pcaps->raw_cmds_segment_valid);
+      CK(pcaps->commands != NULL);
+      if (pcaps->commands) {
+         char * commands = bva_as_string(pcaps->commands, true, " ");
+         CK_STR(commands, "01 02 03 07 0c 4e f3 e3");
+         free(commands);
+      }
+
+      CK_INT(pcaps->vcp_features->len, 28);
+      ck_feature_values(pcaps, 0x14, "05 06 08 0b");
+      ck_feature_values(pcaps, 0xcc, "01 02 03 04 05 06 07 08 09 0a 0c 0d 0f 18 19 23 25");
+      ck_feature_values(pcaps, 0xd6, "01 04");
+      ck_feature_values(pcaps, 0x60, "11 12 0f");
+
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_invalid_values_not_separated_by_spaces(void) {
+   Parsed_Capabilities * pcaps = parse_capabilities_string("(cmds(01020)vcp(60(11GG)))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->messages->len, 2);      // one for cmds(), one for feature x60
+      CK(pcaps->commands == NULL);
+      Capabilities_Feature_Record * vfr = find_feature(pcaps, 0x60);
+      CK(vfr != NULL);
+      if (vfr)
+         CK(!vfr->valid_values);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
 static void test_missing_closing_paren(void) {
    Parsed_Capabilities * pcaps = parse_capabilities_string("(vcp(10 20)");
    CK(pcaps != NULL);
@@ -217,6 +295,8 @@ int main(int argc, char ** argv) {
    test_simple_valid_string();
    test_vcp_segment_feature_ids();
    test_feature_with_values();
+   test_values_not_separated_by_spaces();
+   test_invalid_values_not_separated_by_spaces();
    test_missing_closing_paren();
    test_invalid_mccs_version();
    test_no_surrounding_parens();
