@@ -27,18 +27,14 @@ if USE_X11_COND
 EXTRA_SYSLIBS += $(LIBX11_LIBS) $(XEXT_LIBS) $(XRANDR_LIBS)
 endif
 
-check_PROGRAMS = ../../unit_test_executables/vcp/test_vcp_feature_values ../../unit_test_executables/vcp/test_parsed_capabilities_feature \
+check_PROGRAMS = ../../unit_test_executables/vcp/test_vcp_feature_values \
   ../../unit_test_executables/vcp/test_parse_capabilities ../../unit_test_executables/vcp/test_persistent_capabilities ../../unit_test_executables/vcp/test_vcp_feature_codes
-TESTS = ../../unit_test_executables/vcp/test_vcp_feature_values ../../unit_test_executables/vcp/test_parsed_capabilities_feature \
+TESTS = ../../unit_test_executables/vcp/test_vcp_feature_values \
   ../../unit_test_executables/vcp/test_parse_capabilities ../../unit_test_executables/vcp/test_persistent_capabilities ../../unit_test_executables/vcp/test_vcp_feature_codes
 
 ______unit_test_executables_vcp_test_vcp_feature_values_SOURCES  = test_vcp_feature_values.c
 ______unit_test_executables_vcp_test_vcp_feature_values_CPPFLAGS = $(AM_CPPFLAGS) $(GLIB_CFLAGS)
 ______unit_test_executables_vcp_test_vcp_feature_values_LDADD    = $(LIBVCP) $(LIBBASE) $(LIBUTIL) $(GLIB_LIBS) $(EXTRA_SYSLIBS) -lm
-
-______unit_test_executables_vcp_test_parsed_capabilities_feature_SOURCES  = test_parsed_capabilities_feature.c
-______unit_test_executables_vcp_test_parsed_capabilities_feature_CPPFLAGS = $(AM_CPPFLAGS) $(GLIB_CFLAGS)
-______unit_test_executables_vcp_test_parsed_capabilities_feature_LDADD    = $(LIBVCP) $(LIBBASE) $(LIBUTIL) $(GLIB_LIBS) $(EXTRA_SYSLIBS) -lm
 
 ______unit_test_executables_vcp_test_parse_capabilities_SOURCES  = test_parse_capabilities.c
 ______unit_test_executables_vcp_test_parse_capabilities_CPPFLAGS = $(AM_CPPFLAGS) $(GLIB_CFLAGS)

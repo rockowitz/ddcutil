@@ -23,56 +23,12 @@
 #include "base/rtti.h"
 #include "base/vcp_version.h"
 
-#include "vcp/parsed_capabilities_feature.h"
 #include "vcp/vcp_feature_codes.h"
 
 #include "vcp/parse_capabilities.h"
 
 
 static DDCA_Trace_Group  TRACE_GROUP = DDCA_TRC_NONE;
-
-#undef CAPABILITIES_TESTS
-// #define CAPABILITIES_TESTS
-
-#ifdef CAPABILITIES_TESTS
-// not made static to avoid warning about unused variable
-char* test_cap_strings[] = {
-	  // simple
-	  "(alpha(adsf)vcp(10 20 30(31 32) ))",
-      // GSM LG Ultra HD
-      "(prot(monitor)type(LED)model(25UM65)cmds(01 02 03 0C E33 F3)"
-      "vcp(0203(10 00)0405080B0C101214(05 07 08 0B) 16181A5260(3033 04)6C6E70"
-      "87ACAEB6C0C6C8C9D6(01 04)DFE4E5E6E7E8E9EAEBED(00 10 20 40)EE(00 01)"
-      "FE(01 02 03)FF)mswhql(1)mccs_ver(2.1))",
-      // Asus PB287
-      "(prot(monitor) type(LCD)model LCDPB287 cmds(01 02 03 07 0C F3) "
-      "vcp(02 04 05 08 0B 0C 10 12 14(05 06 08 0B) 16 18 1A 60(11 12 0F) "
-      "62 6C 6E 70 8D(01 02) A8 AC AE B6 C6 C8 C9 D6(01 04) DF) "
-      "mccs_ver(2.1)asset_eep(32)mpu(01)mswhql(1))",
-	  // WAC-Wacom_One_13-4208:
-	  "(prot(monitor)type(LCD)model(Wacom One 13)cmds(01 02 03 06 07 E3 F3)"
-	  "vcp(04 05 08 12 14(04 05 06 08 0B) 16 18 1A 6B AC AE B2 B6 C8 C9 "
-	  "CC(01 02 03 04 05 06 07 08 09 0A 0D 14 1E 26) D6(01 04 ) DA(00 01) DF"
-	  " E1(00 01 02) E4(04 05 06 08 0B) EF(00 01 02 03) F2)"
-	  "mswhql(1)asset_eep(40)mccs_ver(2.2))",
-	  // LEN-27U_10-26577:
-	  "(prot(monitor)type(LCD)model(Lenovo Legion 27U-10)cmds(01 02 03 07 0C E3 F3)"
-	  "vcp(02 04 05 08 10 12 14(01 05 06 08 0B 0F) 16 18 1A 52 60(11 12 0F FF 11 12 0F 31) "
-	  "72(05 78 FB 00 50 64 78 8C A0) 86(02 05) A5(00 01 02) AC AE B2 B6 "
-	  "C6(03 02 9F 00 E0 85 00 78 00 88 88 00 C8 00 74 00 00 00 00) C8 C9 CA "
-	  "CC(02 03 04 05 06 09 0A 0D) D6(01 05) DF E0(00 03 04 05 06) EA(00 01) "
-	  "EB(00 01 02) EC(00 01 FF 00 02 03) EF(00 01) F2(00 01) F4(00 01 02) "
-	  "F5(00 01 02 FF 00 01 04) F6(07) F7(01(01) 02 09(01 02(00 03 04 05 06) "
-	  "03(05 78 FB 50 64 78 8C A0)) 0A(01 02(00 03 04 05 06) "
-	  "03(05 78 FB 50 64 78 8C A0)) 0B(00 01) 0D(00 02) 15(00 01 02 03 04) "
-	  "1A(00 01) 1D(00 01 02 03 05 06 07) 21(00 01) 28(00 01) 29(00 01 02 03) "
-	  "2A(00 01)) F8(01(07) 02 09(01 03(05 78 FB 50 64 78 8C A0)) "
-	  "0A(01 03(05 78 FB 50 64 78 8C A0)) 0B(00 01) 0D(00 02) 15(00 01 02 03 04) "
-	  "1A(00 01) 1D(00 01 02 03 05 06 07) 21(00 01) 28(00 01) 29(00 01 02 03) "
-	  "2A(00 01)) F9(01 02 03 04 05 06 0A) FA(00 10 12 14 86 A5 E0 EA EF(00 01 07 08 09) "
-	  "F7(0B 13 15 21) F9) FB FC FD)mswhql(1)asset_eep(40)mccs_ver(2.2))",
-};
-#endif
 
 Value_Name_Table capabilities_validity_names = {
    VN(CAPABILITIES_VALID),
@@ -245,8 +201,9 @@ update_validity(
 // cmds() segment
 //
 
-/** Parses the value of the cmds segment, which is a list of 2 character values
- *  separated by spaces.
+/** Parses the value of the cmds segment, which is a list of 2 character hex
+ *  values, normally separated by spaces.  Values run together without spaces
+ *  (e.g. 010203) are also accepted.  Single digit values are not.
  *
  * @param   start    start of values
  * @param   len      segment length
@@ -259,8 +216,9 @@ update_validity(
  *  preallocted ByteBitFlag instance
  *
  *  @remark
- *  On every monitor tested, the values are separated by spaces.
- *  However, per the Access Bus spec, Section 7, values need not be separated by spaces,
+ *  On most monitors, the values are separated by spaces. However, some
+ *  monitors do not separate values by spaces (MSI G27C6, AOC C24G2).
+ *  Per the Access Bus spec, Section 7, values need not be separated by spaces,
  *  e.g. 010203 is valid
  */
 static Byte_Value_Array parse_cmds_segment(
@@ -269,10 +227,10 @@ static Byte_Value_Array parse_cmds_segment(
       GPtrArray * messages)
 {
    bool debug = false;
-   DBGMSF(debug, "Starting. start=%p, len=%d", start, len);
+   DBGTRC_STARTING(debug, TRACE_GROUP, "len=%d, start=%p->|%.*s|", len, start, len, start);
 
    Byte_Value_Array cmd_ids = bva_create();
-   bool ok = store_bytehex_list(start, len, cmd_ids, bva_appender);
+   bool ok = store_bytehex_list_lenient(start, len, false, cmd_ids, bva_appender);
    // ok = false;   // force failure for testing
    if (!ok) {
       char * s = g_strdup_printf("Error processing commands list: %.*s", len, start);
@@ -281,7 +239,7 @@ static Byte_Value_Array parse_cmds_segment(
       cmd_ids = NULL;
    }
 
-   DBGMSF(debug, "Done.     Returning %p", cmd_ids);
+   DBGTRC_DONE(debug, TRACE_GROUP, "Returning %p", cmd_ids);
    return cmd_ids;
 }
 
@@ -294,6 +252,234 @@ static Byte_Value_Array parse_cmds_segment(
 void parse_vcp_values(char * start, int len, GPtrArray* messages) {
 }
 #endif
+
+
+//
+// Capabilities_Feature_Record: one VCP feature in the vcp() segment
+//
+
+void dbgrpt_capabilities_feature_record(
+      Capabilities_Feature_Record * vfr, int depth)
+{
+   int d1 = depth+1;
+   rpt_structure_loc("Capabilities_Feature_Record", vfr, depth);
+   rpt_vstring(d1, "marker:       %.4s", vfr->marker);
+   rpt_vstring(d1, "feature_id:   0x%02x", vfr->feature_id);
+   if (vfr->values) {
+      char * s =  bva_as_string(vfr->values, true, " ");
+      rpt_vstring(d1, "values:       %s", s);
+      free(s);
+   }
+   else
+      rpt_vstring(d1, "values:       None");
+   rpt_vstring(d1, "value_string: %s", vfr->value_string);
+   rpt_vstring(d1, "valid_values: %s", sbool(vfr->valid_values));
+}
+
+
+
+
+/** Stores a list of bytehex values in either a **Byte_Value_Array**, or a **Bit_Set_256**.
+ *
+ * Values may be separated by spaces, or run together in a token of even
+ * length, e.g. "010203".
+ *
+ * @param start starting address of hex values
+ * @param len   length of hex values
+ * @param allow_single_char_value  treat a token of length 1 as a single hex digit
+ * @param data_struct opaque handle to either a **Byte_Value_Array** or a **Bit_Set_256**
+ * @param appender function to add a value to **data_struct**
+ *
+ * @return false if any input data cannot be parsed, true otherwise
+ */
+bool store_bytehex_list_lenient(
+      char *        start,
+      int           len,
+      bool          allow_single_char_value,
+      void *        data_struct,
+      Byte_Appender appender)
+{
+   bool debug = false;
+   DBGTRC_STARTING(debug, TRACE_GROUP, "allow_single_char_value=%s, len=%d, start=%p->|%.*s|",
+                   sbool(allow_single_char_value), len, start, len, start);
+   bool ok = true;
+
+   char * buf = malloc(len+1);
+   memcpy(buf, start, len);
+   buf[len] = '\0';
+
+   char * curpos = buf;
+   char * nexttok;
+   Byte   byteVal = 0x00;    // initialization logically unnecessary, but makes compiler happy
+   while ( (nexttok = strtok(curpos, " ")) != NULL) {
+      if (curpos)
+         curpos = NULL;     // for all calls after first
+      int ln = strlen(nexttok);
+      assert(ln > 0);
+      bool hexok = true;
+
+      if (ln%2 == 0) {
+         while (ln > 0) {
+            bool curok = hhc_to_byte_in_buf(nexttok, &byteVal);
+            if (curok) {
+               // printf("(%s) byteVal=0x%02x  \n", __func__, byteVal );
+               appender(data_struct, byteVal);
+            }
+            else
+               hexok = false;
+            nexttok+=2;
+            ln -= 2;
+         }
+      }
+
+      else if (ln == 1 && allow_single_char_value) {
+         // on old ultrasharp connected to blackrock (pre v2), values in capabilities
+         // string are single digits.  Not clear whether to regard them as decimal or hex,
+         // since all values are < 9.  But in that case decimal and single digit hex
+         // give the same value.
+         char buf[2];
+         buf[0] = '0';
+         buf[1] = *nexttok;
+         bool curok = hhc_to_byte_in_buf(buf, &byteVal);
+
+         if (curok)
+            appender(data_struct, byteVal);
+         else
+            hexok = false;
+      }
+
+      else {     // odd length > 1, or single character value not allowed
+         hexok = false;
+      }
+
+      if (!hexok) {
+         // printf("(%s) Invalid hex value in list: %s\n", __func__, nexttok);
+         ok = false;
+      }
+   }
+
+   free(buf);
+   // printf("(%s) Returning %s\n", __func__, sbool(ok));
+   DBGTRC_RET_BOOL(debug, TRACE_GROUP, ok, "");
+   return ok;
+}
+
+
+
+
+/** Given a feature code and the unparenthesized value string extracted
+ *  from a capabilities string, parses the value string and creates
+ *  a #Capabilities_Feature_Record.
+ *
+ *  \param  feature_id
+ *  \param  value_string_start start of value string, NULL if no values string
+ *  \param  value_string_len   length of value string
+ *  \return newly allocated #Capabilities_Feature_Record
+ */
+Capabilities_Feature_Record * parse_capabilities_feature(
+      Byte        feature_id,
+      char *      value_string_start,
+      int         value_string_len,
+      GPtrArray * error_messages)
+{
+   assert(value_string_len >= 0);   // quiet pointless OrbisAI Security diagnostic
+   bool debug = false;
+   DBGTRC_STARTING(debug, TRACE_GROUP, "feature_id=0x%02x, value_string_len=%d, value_string_start=%p->|%.*s|",
+                   feature_id, value_string_len, value_string_start,
+                   (value_string_start) ? value_string_len : 0, value_string_start);
+
+   Capabilities_Feature_Record * vfr =
+         (Capabilities_Feature_Record *) calloc(1,sizeof(Capabilities_Feature_Record));
+   memcpy(vfr->marker, CAPABILITIES_FEATURE_MARKER, 4);
+   vfr->feature_id = feature_id;
+   // relying on calloc to 0 all other fields
+
+   if (value_string_start) {
+      vfr->value_string = (char *) malloc( value_string_len+1);
+      memcpy(vfr->value_string, value_string_start, value_string_len);
+      vfr->value_string[value_string_len] = '\0';
+
+#if !defined(CFR_BVA) && !defined(CFR_BBF)     // sanity check
+      assert(false);
+#endif
+
+#ifdef CFR_BVA
+      Byte_Value_Array bva_values = bva_create();
+      bool ok1 = store_bytehex_list_lenient(value_string_start, value_string_len, true, bva_values, bva_appender);
+      if (!ok1) {
+         char * s = g_strdup_printf("Invalid VCP value in list for feature x%02x: %.*s",
+                    feature_id, value_string_len, value_string_start);
+         g_ptr_array_add(error_messages, s);
+      }
+      if (IS_DBGTRC(debug, TRACE_GROUP)) {
+         DBGTRC_NOPREFIX(debug, TRACE_GROUP, "store_bytehex_list_lenient for bva returned %s", sbool(ok1));
+         bva_report(bva_values, "Feature values (array):");
+      }
+      vfr->valid_values = ok1;
+      vfr->values = bva_values;
+#endif
+
+#ifdef CFR_BBF
+      Byte_Bit_Flags bbf_values = bbf_create();
+      bool ok2 = store_bytehex_list_lenient(value_string_start, value_string_len, true, bbf_values, bbf_appender);
+      if (!ok2) {
+          char * s = g_strdup_printf("Invalid VCP value in list for feature x%02x: %.*s",
+                     feature_id, value_string_len, value_string_start);
+          g_ptr_array_add(error_messages, s);
+       }
+
+      if (debug) {
+         DBGMSG("store_bytehex_list_lenient for bbf returned %s", sbool(ok2));
+         char buf[768];
+         DBGMSG("ByteBitFlags as list: %s", bbf_to_string(bbf_values,buf,768));
+      }
+      vfr->bbflags = bbf_values;  // if not testing exactly 1 of CFR_BBF and CFR_BVA will be set
+      vfr->valid_values = ok2;
+#endif
+
+#if defined(CFR_BVA) && defined(CFR_BBF)
+      if (ok1 && ok2) {
+         DBGMSF(debug, "Comparing Byte_value_Array vs ByteBitFlags");
+         assert(bva_bbf_same_values(bva_values, bbf_values));
+      }
+#endif
+
+   }   // value_string_start not NULL
+
+   DBGTRC_RET_STRUCT(debug, TRACE_GROUP, Capabilities_Feature_Record,
+                     dbgrpt_capabilities_feature_record, vfr);
+   return vfr;
+}
+
+
+/** Frees a #Capabilities_Feature_Record instance.
+ *
+ * \param pfeat  pointer to #Capabilities_Feature_Record to free.\n
+ *               If null, do nothing
+ */
+void free_capabilities_feature_record(
+      Capabilities_Feature_Record * pfeat)
+{
+   // DBGMSG("Starting. pfeat=%p", pfeat);
+   if (pfeat) {
+      assert(memcmp(pfeat->marker, CAPABILITIES_FEATURE_MARKER, 4) == 0);
+
+      if (pfeat->value_string)
+         free(pfeat->value_string);
+
+      if (pfeat->values)
+         bva_free(pfeat->values);
+
+#ifdef CFR_BBF
+      if (pfeat->bbflags)
+         bbf_free(pfeat->bbflags);
+#endif
+      pfeat->marker[3] = 'x';
+
+      free(pfeat);
+   }
+   // DBGMSG("Done.");
+}
 
 
 //
@@ -334,14 +520,14 @@ parse_vcp_segment(
       GPtrArray *  messages)
 {
    bool debug = false;
-   DBGMSF(debug, "Starting.  len = %d, start=%p -> %.*s", len, start, len, start);
+   DBGTRC_STARTING(debug, TRACE_GROUP, "len=%d, start=%p->|%.*s|", len, start, len, start);
    // Vcp_Code_Table_Entry * vcp_entry;    // future?
 
    Parsed_Capabilities_Validity result = CAPABILITIES_VALID;
 
    char * pos = start;
    char * end = start + len;
-   DBGMSF(debug, "Parsing: |%.*s|", len, start);
+   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Parsing: |%.*s|", len, start);
    Byte   cur_feature_id = 0x00; // initialization logically unnecessary, but o.w. get warning
    bool   valid_feature;
    int    value_len = 0;         // initialization logically unnecessary, but o.w. get warning
@@ -356,7 +542,7 @@ parse_vcp_segment(
       char * st = pos;
       while (*pos != ' ' && *pos != '(' && pos < end) pos++;
       int len = pos-st;
-      DBGMSF(debug, "Found: Feature code subsegment: %.*s", len, st);
+      DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Found: Feature code subsegment: %.*s", len, st);
       // If len > 2, feature codes not separated by blanks.  Take just the first 2 characters
       if (len > 2) {
          pos = st + 2;
@@ -409,8 +595,10 @@ parse_vcp_segment(
    }
 bye:
    if (result != CAPABILITIES_VALID)
-      DBGMSF(debug, "feature = 0x%02x, %s", cur_feature_id, capabilities_validity_name(result) );
+      DBGTRC_NOPREFIX(debug, TRACE_GROUP, "feature = 0x%02x, %s",
+                      cur_feature_id, capabilities_validity_name(result) );
 
+   DBGTRC_DONE(debug, TRACE_GROUP, "Returning %s", capabilities_validity_name(result));
    return result;
 }
 
@@ -433,7 +621,7 @@ parse_vcp_segment_new(
       char *       start,
       int          len,
       GPtrArray *  vcp_array,
-      GPtrArray *  messages)
+      GPtrArray *  messages)vi
 {
    bool debug = false;
    DBGMSF(debug, "Starting.  len = %d, start=%p -> %.*s", len, start, len, start);
@@ -570,7 +758,7 @@ static Capabilities_Segment *
 next_capabilities_segment(char * start, int len, GPtrArray* messages, char * capabilities_staring_start)
 {
    bool debug = false;
-   DBGMSF(debug, "Starting. len=%d, start=%p -> |%.*s|", len, start, len, start);
+   DBGTRC_STARTING(debug, TRACE_GROUP, "len=%d, start=%p->|%.*s|", len, start, len, start);
    const char * global_start = capabilities_staring_start; // was: start;
    char * end = start+len;
    Capabilities_Segment * segment = calloc(1, sizeof(Capabilities_Segment));
@@ -611,10 +799,10 @@ next_capabilities_segment(char * start, int len, GPtrArray* messages, char * cap
    free(errmsg); errmsg = NULL;
 
    // assert(*pos == '(');
-   DBGMSF(debug, "pos=%p, trimmed_start=%p", pos, trimmed_start);
-   DBGMSF(debug, "start=%p, len=%d, trimmed_start=%p", start, len, trimmed_start);
-   DBGMSF(debug, "name_len = %d, name_start = %p -> %.*s", segment->name_len, segment->name_start,
-                                                   segment->name_len, segment->name_start);
+   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "pos=%p, trimmed_start=%p", pos, trimmed_start);
+   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "start=%p, len=%d, trimmed_start=%p", start, len, trimmed_start);
+   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "name_len = %d, name_start = %p -> %.*s",
+                   segment->name_len, segment->name_start, segment->name_len, segment->name_start);
    errmsg = g_strdup_printf("Missing parenthesized value for segment %.*s",
                                    segment->name_len, segment->name_start);
    REQUIRE(*pos == '(', errmsg, pos);
@@ -641,7 +829,7 @@ next_capabilities_segment(char * start, int len, GPtrArray* messages, char * cap
 bye:
    if (errmsg)
       free(errmsg);
-   DBGMSF(debug, "Returning: %p", segment);
+   DBGTRC_DONE(debug, TRACE_GROUP, "Returning: %p", segment);
    return segment;
 }
 
@@ -799,11 +987,6 @@ Parsed_Capabilities* parse_capabilities_string(
       const char * caps)
 {
    assert(caps);
-#ifdef CAPABILITIES_TESTS
-   DBGMSG("Substituting test capabilities string: %s", test_cap_strings[2]);
-   caps = test_cap_strings[3];
-#endif
-
    return parse_capabilities((char *) caps, strlen(caps));
 }
 
@@ -875,42 +1058,13 @@ bool parsed_capabilities_supports_table_commands(Parsed_Capabilities * pcaps) {
 }
 
 
-//
-// *** TESTS ***
-//
-
-#ifdef CAPABILITIES_TESTS
-//
-// Tests
-//
-
-#ifdef OLD
-void test_segment(char * text) {
-   char * start = text;
-   int len   = strlen(text);
-   Capabilities_Segment * capseg = next_capabilities_segment(start, len);
-   free(capseg);      // it's just a test function, but avoid coverity flagging memory leak
-}
-
-
-void test_segments() {
-   test_segment("vcp(10 20)");
-   test_segment("vcp(10 20)abc");
-   test_segment("vcp(10 20 30( asdf ))x");
-}
-#endif
-
-
-void test_parse_caps() {
-   Parsed_Capabilities * pcaps = parse_capabilities_string(test_cap_strings[0]);
-   dbgrpt_parsed_capabilities(pcaps,0);
-   free_parsed_capabilities(pcaps);
-}
-#endif
-
-
 /** Module initialization */
 void init_parse_capabilities() {
    RTTI_ADD_FUNC(parse_capabilities);
+   RTTI_ADD_FUNC(parse_cmds_segment);
+   RTTI_ADD_FUNC(parse_vcp_segment);
+   RTTI_ADD_FUNC(next_capabilities_segment);
+   RTTI_ADD_FUNC(parse_capabilities_feature);
+   RTTI_ADD_FUNC(store_bytehex_list_lenient);
 }
 

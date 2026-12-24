@@ -4,7 +4,10 @@
  *  parse_capabilities_string()/parse_capabilities() end-to-end parsing of a
  *  full capabilities string, and the query functions
  *  get_parsed_capabilities_feature_ids() and
- *  parsed_capabilities_supports_table_commands().  Pure string parsing --
+ *  parsed_capabilities_supports_table_commands(), the parsing of a single
+ *  vcp() feature by parse_capabilities_feature() and
+ *  free_capabilities_feature_record(), and store_bytehex_list_lenient().
+ *  Pure string parsing --
  *  no hardware or file I/O.  init_vcp_feature_codes() is called once at
  *  startup, as documented as required in vcp_feature_codes.h, before any
  *  lookup into the VCP feature table.
@@ -28,7 +31,6 @@
 #include "util/data_structures.h"
 
 #include "vcp/parse_capabilities.h"
-#include "vcp/parsed_capabilities_feature.h"
 #include "vcp/vcp_feature_codes.h"
 
 static int total = 0;
@@ -54,6 +56,120 @@ static int failed = 0;
              _a ? _a : "(null)", _e); } \
 } while(0)
 
+
+//
+// store_bytehex_list_lenient()
+//
+
+static void ck_lenient(
+      char *       hex,
+      bool         allow_single_char_value,
+      bool         expected_ok,
+      const char * expected_values)
+{
+   Byte_Value_Array bva = bva_create();
+   bool ok = store_bytehex_list_lenient(
+         hex, strlen(hex), allow_single_char_value, bva, bva_appender);
+   char * values = bva_as_string(bva, true, " ");
+   total++;
+   if (ok != expected_ok || strcmp(values, expected_values) != 0) {
+      failed++;
+      printf("FAIL  store_bytehex_list_lenient(\"%s\", %s) -> %s, \"%s\", expected %s, \"%s\"\n",
+             hex, allow_single_char_value ? "true" : "false",
+             ok ? "true" : "false", values,
+             expected_ok ? "true" : "false", expected_values);
+   }
+   free(values);
+   bva_free(bva);
+}
+
+
+static void test_store_bytehex_list_lenient(void) {
+   // values separated by spaces
+   ck_lenient("",                 true,  true,  "");
+   ck_lenient("11 12 0F",         true,  true,  "11 12 0f");
+   ck_lenient("1 4 5",            true,  true,  "01 04 05");   // single digit values
+
+   // values not separated by spaces
+   ck_lenient("11120F",           true,  true,  "11 12 0f");
+   ck_lenient("010203070C4EF3E3", false, true,  "01 02 03 07 0c 4e f3 e3");
+   ck_lenient("01 0203 4",        true,  true,  "01 02 03 04"); // mixed
+
+   // invalid values are reported, valid values are kept
+   ck_lenient("01 0203 4",        false, false, "01 02 03");    // single digit not allowed
+   ck_lenient("ABC",              true,  false, "");            // odd length, ambiguous
+   ck_lenient("01GG02",           true,  false, "01 02");
+   ck_lenient("GG",               true,  false, "");
+}
+
+
+//
+// parse_capabilities_feature(), free_capabilities_feature_record()
+//
+
+static void test_no_values(void) {
+   GPtrArray * errmsgs = g_ptr_array_new_with_free_func(g_free);
+   Capabilities_Feature_Record * vfr = parse_capabilities_feature(0x10, NULL, 0, errmsgs);
+   CK(vfr != NULL);
+   if (vfr) {
+      CK_INT(vfr->feature_id, 0x10);
+      CK(vfr->value_string == NULL);
+      CK(vfr->values == NULL);
+      CK_INT(vfr->valid_values, false);   // never set, calloc'd to 0
+      free_capabilities_feature_record(vfr);
+   }
+   CK_INT(errmsgs->len, 0);
+   g_ptr_array_free(errmsgs, true);
+}
+
+
+static void test_valid_value_list(void) {
+   GPtrArray * errmsgs = g_ptr_array_new_with_free_func(g_free);
+   char * s = "01 02 0A";
+   Capabilities_Feature_Record * vfr = parse_capabilities_feature(0x60, s, strlen(s), errmsgs);
+   CK(vfr != NULL);
+   if (vfr) {
+      CK_INT(vfr->feature_id, 0x60);
+      CK_STR(vfr->value_string, "01 02 0A");
+      CK(vfr->valid_values);
+      CK(vfr->values != NULL);
+      if (vfr->values) {
+         CK_INT(bva_length(vfr->values), 3);
+         CK(bva_contains(vfr->values, 0x01));
+         CK(bva_contains(vfr->values, 0x02));
+         CK(bva_contains(vfr->values, 0x0a));
+         CK(!bva_contains(vfr->values, 0x03));
+      }
+      free_capabilities_feature_record(vfr);
+   }
+   CK_INT(errmsgs->len, 0);
+   g_ptr_array_free(errmsgs, true);
+}
+
+
+static void test_invalid_value_list(void) {
+   GPtrArray * errmsgs = g_ptr_array_new_with_free_func(g_free);
+   char * s = "zz";   // not valid hex
+   Capabilities_Feature_Record * vfr = parse_capabilities_feature(0x60, s, strlen(s), errmsgs);
+   CK(vfr != NULL);
+   if (vfr) {
+      CK(!vfr->valid_values);
+      free_capabilities_feature_record(vfr);
+   }
+   CK(errmsgs->len > 0);
+   g_ptr_array_free(errmsgs, true);
+}
+
+
+static void test_free_null_safe(void) {
+   free_capabilities_feature_record(NULL);   // must not crash
+   CK(true);
+}
+
+
+//
+// parse_capabilities_string() and query functions
+//
 
 static void test_simple_valid_string(void) {
    Parsed_Capabilities * pcaps = parse_capabilities_string(
@@ -128,6 +244,273 @@ static void test_feature_with_values(void) {
             CK(bva_contains(vfr->values, 0x0f));
          }
       }
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static Capabilities_Feature_Record *
+find_feature(Parsed_Capabilities * pcaps, Byte feature_id) {
+   Capabilities_Feature_Record * result = NULL;
+   for (int ndx = 0; !result && ndx < pcaps->vcp_features->len; ndx++) {
+      Capabilities_Feature_Record * vfr = g_ptr_array_index(pcaps->vcp_features, ndx);
+      if (vfr->feature_id == feature_id)
+         result = vfr;
+   }
+   return result;
+}
+
+
+static void ck_feature_values(
+      Parsed_Capabilities * pcaps,
+      Byte                  feature_id,
+      const char *          expected)
+{
+   Capabilities_Feature_Record * vfr = find_feature(pcaps, feature_id);
+   CK(vfr != NULL);
+   if (vfr) {
+      CK(vfr->valid_values);
+      CK(vfr->values != NULL);
+      if (vfr->values) {
+         char * values = bva_as_string(vfr->values, true, " ");
+         CK_STR(values, expected);
+         free(values);
+      }
+   }
+}
+
+
+static void test_values_not_separated_by_spaces(void) {
+   // Capabilities string reported by MSI G27C6.  Neither the feature codes, the
+   // feature values, nor the commands are separated by spaces.
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)type(lcd)model(G27C6)cmds(010203070C4EF3E3)"
+         "vcp(020405080B0C101214(0506080B)16181A6C6E70ACAEB6C0C6C8C9CA"
+         "CC(0102030405060708090A0C0D0F18192325)D6(0104)DF60(11120F)FF)"
+         "mswhql(1)mccs_ver(2.1)asset_eep(32)mpu_ver(01))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->messages->len, 0);
+      CK_STR(pcaps->model, "G27C6");
+      CK_STR(pcaps->mccs_version_string, "2.1");
+
+      CK(pcaps->raw_cmds_segment_valid);
+      CK(pcaps->commands != NULL);
+      if (pcaps->commands) {
+         char * commands = bva_as_string(pcaps->commands, true, " ");
+         CK_STR(commands, "01 02 03 07 0c 4e f3 e3");
+         free(commands);
+      }
+
+      CK_INT(pcaps->vcp_features->len, 28);
+      ck_feature_values(pcaps, 0x14, "05 06 08 0b");
+      ck_feature_values(pcaps, 0xcc, "01 02 03 04 05 06 07 08 09 0a 0c 0d 0f 18 19 23 25");
+      ck_feature_values(pcaps, 0xd6, "01 04");
+      ck_feature_values(pcaps, 0x60, "11 12 0f");
+
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_invalid_values_not_separated_by_spaces(void) {
+   Parsed_Capabilities * pcaps = parse_capabilities_string("(cmds(01020)vcp(60(11GG)))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->messages->len, 2);      // one for cmds(), one for feature x60
+      CK(pcaps->commands == NULL);
+      Capabilities_Feature_Record * vfr = find_feature(pcaps, 0x60);
+      CK(vfr != NULL);
+      if (vfr)
+         CK(!vfr->valid_values);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_cmds_single_digit_value(void) {
+   // Single digit values are not accepted in cmds()
+   Parsed_Capabilities * pcaps = parse_capabilities_string("(cmds(01 2 03)vcp(10))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->messages->len, 1);      // cmds()
+      CK(pcaps->raw_cmds_segment_seen);
+      CK(!pcaps->raw_cmds_segment_valid);
+      CK(pcaps->commands == NULL);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+//
+// Sample capabilities strings, formerly in parse_capabilities.c (CAPABILITIES_TESTS)
+//
+
+static void ck_feature_no_values(Parsed_Capabilities * pcaps, Byte feature_id) {
+   Capabilities_Feature_Record * vfr = find_feature(pcaps, feature_id);
+   CK(vfr != NULL);
+   if (vfr) {
+      CK(vfr->value_string == NULL);
+      CK(vfr->values == NULL);
+   }
+}
+
+
+static void ck_feature_invalid_values(Parsed_Capabilities * pcaps, Byte feature_id) {
+   Capabilities_Feature_Record * vfr = find_feature(pcaps, feature_id);
+   CK(vfr != NULL);
+   if (vfr) {
+      CK(vfr->value_string != NULL);
+      CK(!vfr->valid_values);
+   }
+}
+
+
+static void test_sample_simple(void) {
+   // Unknown segment alpha() is ignored
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(alpha(adsf)vcp(10 20 30(31 32) ))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 0);
+      CK(pcaps->model == NULL);
+      CK(pcaps->mccs_version_string == NULL);
+      CK(!pcaps->raw_cmds_segment_seen);
+      CK(pcaps->commands == NULL);
+      CK(pcaps->raw_vcp_features_seen);
+      CK_INT(pcaps->vcp_features->len, 3);
+      ck_feature_no_values(pcaps, 0x10);
+      ck_feature_no_values(pcaps, 0x20);
+      ck_feature_values(pcaps, 0x30, "31 32");
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_sample_lg_25um65(void) {
+   // GSM LG Ultra HD.  Feature codes are not separated by spaces.
+   // Command "E33" has odd length, so cmds() is invalid.
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)type(LED)model(25UM65)cmds(01 02 03 0C E33 F3)"
+         "vcp(0203(10 00)0405080B0C101214(05 07 08 0B) 16181A5260(3033 04)6C6E70"
+         "87ACAEB6C0C6C8C9D6(01 04)DFE4E5E6E7E8E9EAEBED(00 10 20 40)EE(00 01)"
+         "FE(01 02 03)FF)mswhql(1)mccs_ver(2.1))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);       // cmds()
+      CK_STR(pcaps->model, "25UM65");
+      CK_STR(pcaps->mccs_version_string, "2.1");
+      CK(pcaps->raw_cmds_segment_seen);
+      CK(!pcaps->raw_cmds_segment_valid);
+      CK(pcaps->commands == NULL);
+      CK(pcaps->raw_vcp_features_seen);
+      CK_INT(pcaps->vcp_features->len, 40);
+      ck_feature_no_values(pcaps, 0x02);
+      ck_feature_values(pcaps, 0x03, "10 00");
+      ck_feature_values(pcaps, 0x14, "05 07 08 0b");
+      ck_feature_values(pcaps, 0x60, "30 33 04");    // "3033 04"
+      ck_feature_values(pcaps, 0xd6, "01 04");
+      ck_feature_values(pcaps, 0xed, "00 10 20 40");
+      ck_feature_values(pcaps, 0xfe, "01 02 03");
+      ck_feature_no_values(pcaps, 0xff);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_sample_asus_pb287(void) {
+   // Asus PB287.  "model LCDPB287" has no parenthesized value, which
+   // makes the capabilities string unparsable.
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor) type(LCD)model LCDPB287 cmds(01 02 03 07 0C F3) "
+         "vcp(02 04 05 08 0B 0C 10 12 14(05 06 08 0B) 16 18 1A 60(11 12 0F) "
+         "62 6C 6E 70 8D(01 02) A8 AC AE B6 C6 C8 C9 D6(01 04) DF) "
+         "mccs_ver(2.1)asset_eep(32)mpu(01)mswhql(1))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_INVALID);
+      CK_INT(pcaps->messages->len, 1);
+      CK(pcaps->model == NULL);
+      CK(!pcaps->raw_cmds_segment_seen);
+      CK(!pcaps->raw_vcp_features_seen);
+      CK_INT(pcaps->vcp_features->len, 0);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_sample_wacom_one_13(void) {
+   // WAC-Wacom_One_13-4208
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)type(LCD)model(Wacom One 13)cmds(01 02 03 06 07 E3 F3)"
+         "vcp(04 05 08 12 14(04 05 06 08 0B) 16 18 1A 6B AC AE B2 B6 C8 C9 "
+         "CC(01 02 03 04 05 06 07 08 09 0A 0D 14 1E 26) D6(01 04 ) DA(00 01) DF"
+         " E1(00 01 02) E4(04 05 06 08 0B) EF(00 01 02 03) F2)"
+         "mswhql(1)asset_eep(40)mccs_ver(2.2))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 0);
+      CK_STR(pcaps->model, "Wacom One 13");
+      CK_STR(pcaps->mccs_version_string, "2.2");
+      CK_INT(pcaps->parsed_mccs_version.major, 2);
+      CK_INT(pcaps->parsed_mccs_version.minor, 2);
+      CK(pcaps->raw_cmds_segment_valid);
+      CK(pcaps->commands != NULL);
+      if (pcaps->commands) {
+         char * commands = bva_as_string(pcaps->commands, true, " ");
+         CK_STR(commands, "01 02 03 06 07 e3 f3");
+         free(commands);
+      }
+      CK_INT(pcaps->vcp_features->len, 23);
+      ck_feature_values(pcaps, 0xcc, "01 02 03 04 05 06 07 08 09 0a 0d 14 1e 26");
+      ck_feature_values(pcaps, 0xd6, "01 04");      // "01 04 ", trailing space
+      ck_feature_values(pcaps, 0xef, "00 01 02 03");
+      ck_feature_no_values(pcaps, 0xf2);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_sample_lenovo_legion_27u_10(void) {
+   // LEN-27U_10-26577.  Features F7, F8, FA have nested parenthesized
+   // values, which are not supported.
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)type(LCD)model(Lenovo Legion 27U-10)cmds(01 02 03 07 0C E3 F3)"
+         "vcp(02 04 05 08 10 12 14(01 05 06 08 0B 0F) 16 18 1A 52 60(11 12 0F FF 11 12 0F 31) "
+         "72(05 78 FB 00 50 64 78 8C A0) 86(02 05) A5(00 01 02) AC AE B2 B6 "
+         "C6(03 02 9F 00 E0 85 00 78 00 88 88 00 C8 00 74 00 00 00 00) C8 C9 CA "
+         "CC(02 03 04 05 06 09 0A 0D) D6(01 05) DF E0(00 03 04 05 06) EA(00 01) "
+         "EB(00 01 02) EC(00 01 FF 00 02 03) EF(00 01) F2(00 01) F4(00 01 02) "
+         "F5(00 01 02 FF 00 01 04) F6(07) F7(01(01) 02 09(01 02(00 03 04 05 06) "
+         "03(05 78 FB 50 64 78 8C A0)) 0A(01 02(00 03 04 05 06) "
+         "03(05 78 FB 50 64 78 8C A0)) 0B(00 01) 0D(00 02) 15(00 01 02 03 04) "
+         "1A(00 01) 1D(00 01 02 03 05 06 07) 21(00 01) 28(00 01) 29(00 01 02 03) "
+         "2A(00 01)) F8(01(07) 02 09(01 03(05 78 FB 50 64 78 8C A0)) "
+         "0A(01 03(05 78 FB 50 64 78 8C A0)) 0B(00 01) 0D(00 02) 15(00 01 02 03 04) "
+         "1A(00 01) 1D(00 01 02 03 05 06 07) 21(00 01) 28(00 01) 29(00 01 02 03) "
+         "2A(00 01)) F9(01 02 03 04 05 06 0A) FA(00 10 12 14 86 A5 E0 EA EF(00 01 07 08 09) "
+         "F7(0B 13 15 21) F9) FB FC FD)mswhql(1)asset_eep(40)mccs_ver(2.2))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 3);       // features xf7, xf8, xfa
+      CK_STR(pcaps->model, "Lenovo Legion 27U-10");
+      CK_STR(pcaps->mccs_version_string, "2.2");
+      CK(pcaps->raw_cmds_segment_valid);
+      CK_INT(pcaps->vcp_features->len, 42);
+      // values are kept in order, including duplicates
+      ck_feature_values(pcaps, 0x60, "11 12 0f ff 11 12 0f 31");
+      ck_feature_values(pcaps, 0x72, "05 78 fb 00 50 64 78 8c a0");   // gamma, unsorted
+      ck_feature_values(pcaps, 0xc6, "03 02 9f 00 e0 85 00 78 00 88 88 00 c8 00 74 00 00 00 00");
+      ck_feature_values(pcaps, 0xf6, "07");
+      ck_feature_values(pcaps, 0xf9, "01 02 03 04 05 06 0a");
+      ck_feature_invalid_values(pcaps, 0xf7);
+      ck_feature_invalid_values(pcaps, 0xf8);
+      ck_feature_invalid_values(pcaps, 0xfa);
+      ck_feature_no_values(pcaps, 0xfd);
       free_parsed_capabilities(pcaps);
    }
 }
@@ -214,9 +597,24 @@ int main(int argc, char ** argv) {
 
    init_vcp_feature_codes();
 
+   test_store_bytehex_list_lenient();
+
+   test_no_values();
+   test_valid_value_list();
+   test_invalid_value_list();
+   test_free_null_safe();
+
    test_simple_valid_string();
    test_vcp_segment_feature_ids();
    test_feature_with_values();
+   test_values_not_separated_by_spaces();
+   test_invalid_values_not_separated_by_spaces();
+   test_cmds_single_digit_value();
+   test_sample_simple();
+   test_sample_lg_25um65();
+   test_sample_asus_pb287();
+   test_sample_wacom_one_13();
+   test_sample_lenovo_legion_27u_10();
    test_missing_closing_paren();
    test_invalid_mccs_version();
    test_no_surrounding_parens();
