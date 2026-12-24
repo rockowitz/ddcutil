@@ -14,7 +14,6 @@
 
 #ifdef UNNEEDED
 #include "base/vcp_version.h"
-#include "vcp/parsed_capabilities_feature.h"
 
 void report_capabilities_feature(
       Capabilities_Feature_Record * vfr,

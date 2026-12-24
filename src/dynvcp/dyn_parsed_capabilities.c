@@ -23,7 +23,6 @@
 #include "base/displays.h"
 #include "base/rtti.h"
 
-#include "vcp/parsed_capabilities_feature.h"
 #include "vcp/vcp_feature_codes.h"
 
 #include "vcp/parse_capabilities.h"
