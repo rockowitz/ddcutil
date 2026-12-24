@@ -290,7 +290,7 @@ dw_start_watch_displays(DDCA_Display_Event_Class event_classes) {
    else {
       terminate_watch_thread = false;
 
-      // Seed the queue before either thread can change the initial list.
+      g_mutex_lock(&all_display_refs_mutex);
       if ((event_classes & DDCA_EVENT_CLASS_DISPLAY_CONNECTION) && all_display_refs) {
          for (guint i = 0; i < all_display_refs->len; i++) {
             Display_Ref * dref = g_ptr_array_index(all_display_refs, i);
@@ -298,6 +298,7 @@ dw_start_watch_displays(DDCA_Display_Event_Class event_classes) {
                dw_put_recheck_queue(dref);
          }
       }
+      g_mutex_unlock(&all_display_refs_mutex);
 
       // Start recheck thread
       Recheck_Displays_Data * rdd = calloc(1, sizeof(Recheck_Displays_Data));

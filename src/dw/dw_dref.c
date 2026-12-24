@@ -35,6 +35,18 @@
 static DDCA_Trace_Group TRACE_GROUP = DDCA_TRC_CONN;
 
 
+// The caller holds master_dw_mutex, which serializes updates to dispno_max.
+// API threads filtering all_display_refs read dref->dispno under the list
+// mutex.  A dref being rechecked is already in that list.
+void dw_assign_display_number(Display_Ref * dref) {
+   bool debug = false;
+   DBGTRC_EXECUTED(debug, TRACE_GROUP, "dref=%s", dref_repr_t(dref));
+   g_mutex_lock(&all_display_refs_mutex);
+   dref->dispno = ++dispno_max;
+   g_mutex_unlock(&all_display_refs_mutex);
+}
+
+
 /** Adds a Display_Ref to the array of all Display_Refs
  *  in a thread safe manner.
  *
@@ -158,7 +170,7 @@ Display_Ref * dw_add_display_by_businfo(I2C_Bus_Info * businfo) {
       if (!(dref->flags & DREF_DDC_COMMUNICATION_WORKING))
          dref->dispno = DISPNO_INVALID;
       else
-         dref->dispno = ++dispno_max;
+         dw_assign_display_number(dref);
       dw_add_display_ref(dref);
    }
    errinfo_free(err);
@@ -223,6 +235,7 @@ Display_Ref * dw_remove_display_by_businfo(I2C_Bus_Info * businfo) {
 
 
 void init_dw_dref()  {
+   RTTI_ADD_FUNC(dw_assign_display_number);
    RTTI_ADD_FUNC(dw_add_display_by_businfo);
    RTTI_ADD_FUNC(dw_add_display_ref);
    RTTI_ADD_FUNC(dw_remove_display_by_businfo);

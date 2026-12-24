@@ -25,6 +25,7 @@
 #include "ddc/ddc_initial_checks.h"
 
 #include "dw_common.h"
+#include "dw_dref.h"
 #include "dw_status_events.h"
 
 #include "dw_recheck.h"
@@ -326,9 +327,7 @@ dw_recheck_and_emit( Recheck_Queue_Entry* rqe) {
           emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
               "ddc became enabled for %s after %ld milliseconds",
                dref_reprx_t(dref), NANOS2MILLIS(cur_realtime_nanosec() - rqe->initial_ts_nanos));
-          g_mutex_lock(&all_display_refs_mutex);
-          dref->dispno = ++dispno_max;
-          g_mutex_unlock(&all_display_refs_mutex);
+          dw_assign_display_number(dref);
 
           DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "locking process_event_mutex");
           g_mutex_lock(&process_event_mutex);
@@ -357,7 +356,9 @@ dw_recheck_and_emit( Recheck_Queue_Entry* rqe) {
               "Display %s no longer detected after %"PRIu64" milliseconds",
               dref_reprx_t(dref),
               NANOS2MILLIS(cur_time_nanos - rqe->initial_ts_nanos));
+          g_mutex_lock(&all_display_refs_mutex);
           dref->dispno = DISPNO_REMOVED;
+          g_mutex_unlock(&all_display_refs_mutex);
           DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "locking process_event_mutex");
           g_mutex_lock(&process_event_mutex);
           dw_emit_or_queue_display_status_event(
@@ -611,7 +612,7 @@ gpointer dw_recheck_displays_func(gpointer data) {
             emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
                 "ddc became enabled for %s after %ld milliseconds",
                  dref_reprx_t(dref), NANOS2MILLIS(cur_realtime_nanosec() - rqe->initial_ts_nanos));
-            dref->dispno = ++dispno_max;
+            dw_assign_display_number(dref);
 
             DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "locking process_event_mutex");
             g_mutex_lock(&process_event_mutex);
@@ -648,7 +649,9 @@ gpointer dw_recheck_displays_func(gpointer data) {
                 dref_reprx_t(dref),
                 NANOS2MILLIS(cur_time_nanos - rqe->initial_ts_nanos));
 
+            g_mutex_lock(&all_display_refs_mutex);
             dref->dispno = DISPNO_REMOVED;
+            g_mutex_unlock(&all_display_refs_mutex);
              dw_emit_or_queue_display_status_event(
                    DDCA_EVENT_DISPLAY_DISCONNECTED,
                    dref->drm_connector,
