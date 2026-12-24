@@ -711,7 +711,18 @@ bool dw_hotplug_change_handler(
       Display_Ref* dref = dw_add_display_by_businfo(businfo);
       if (dref && !(dref->flags & DREF_TRANSIENT)) {   // how could it be transient here???
          add_published_dref_id_by_dref(dref);
-         // dw_start_watch_displays() handles displays present at startup.
+         // A display present at startup does not pass through here.  If x37
+         // answered but getvcp failed, dw_start_watch_displays() queues its
+         // invalid dref for recheck.
+         //
+         // A monitor switched off at startup may still answer EDID reads but
+         // not x37 (the Samsung LS34A650U is one).  Its dref is also assigned
+         // DISPNO_INVALID, but is not queued.  Switching it on wakes the watch
+         // thread, udev reporting the connector change, but the scan compares
+         // only EDID presence and that has not changed.  So this handler is
+         // never called, DDC is never re-tested, and neither DDCA_EVENT_DDC_ENABLED
+         // nor a connect is emitted.  A client started before the monitor is
+         // never told the display became usable.
          if (   businfo->flags & I2C_BUS_ADDR_X37
              && (!(dref->flags & DREF_DDC_COMMUNICATION_WORKING) || force_recheck)
              && drefs_to_recheck)
