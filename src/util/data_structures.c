@@ -1818,12 +1818,6 @@ bool bva_bs256_same_values( Byte_Value_Array bva , Bit_Set_256 bbflags) {
 }
 
 
-
-
-
-
-
-
 /** Convert a #Byte_Value_Array to a #Bit_Set_256
  *
  *  @param  bva  Byte_Value_Array
