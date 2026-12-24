@@ -1893,17 +1893,6 @@ bool store_bytehex_list(char * start, int len, void * data_struct, Byte_Appender
          // byteVal = hhc_to_byte(nexttok);
          hexok = hhc_to_byte_in_buf(nexttok, &byteVal);
       }
-      else if (ln == 1) {
-         // on old ultrasharp connected to blackrock (pre v2), values in capabilities
-         // string are single digits.  Not clear whether to regard them as decimal or hex,
-         // since all values are < 9.  But in that case decimal and single digit hex
-         // give the same value.
-         char buf[2];
-         buf[0] = '0';
-         buf[1] = *nexttok;
-         // byteVal = hhc_to_byte(buf);
-         hexok = hhc_to_byte_in_buf(buf, &byteVal);
-      }
       if (!hexok) {
          // printf("(%s) Invalid hex value in list: %s\n", __func__, nexttok);
          ok = false;
