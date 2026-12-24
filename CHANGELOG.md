@@ -113,6 +113,11 @@ minor bug fixes for specific situations.
   (Compiled in if HONOR_NAMED_BUS_REMOVAL is defined.)
 - A failed write to a display that has gone away now marks the display reference 
   disconnected, as a failed read already did.
+- Display change detection's recheck manager released each finished worker
+  thread twice (the join already releases it), and never released the queue
+  of finished workers.  Pull Request #679.
+- When display change detection rechecked a display, the communication error
+  summary from the previous check was leaked.  Pull Request #679.
 
 #### Other Changes
 
@@ -130,6 +135,11 @@ minor bug fixes for specific situations.
   features with attribute XNC) as "VCP xx XNC x<sh> x<sl>".  Previously the
   tag was "SNC", the same as for simple non-continuous features, which report
   a single value.
+- Capabilities string values that are not separated by spaces, e.g. "010203",
+  are now parsed, as allowed by the Access Bus Specification, Section 7.  Seen
+  on the MSI G27C6 and AOC C24G2.  Previously the commands list and feature 
+  value lists in such a string were reported as invalid.  Single digit values
+  are no longer accepted in the commands list.  Addresses Pull Request #673.
 - Performance
   - Default max wait time when opening a /dev/i2c device decreased from 1000 ms 
     to 100 ms.
@@ -210,6 +220,12 @@ minor bug fixes for specific situations.
   option ***--enable-usb*** is in effect.  The rule now specifies ***--enable-usb***.
   With option ***--verbose***, **chkusbmon** now reports that USB support is
   disabled. (Broken since release 2.2.0.)
+- A user defined feature file with no model reported "Missing MODEL_NAME".
+  The keyword is MODEL.
+- With a non-numeric value, option ***--i2c-source-addr*** range checked an
+  uninitialized value, which could add a spurious "Source address must be a
+  single byte value" error.
+- **getvcp --wo** reported "Ignoring option --wo-only".  The option is ***--wo***.
 
 ### Shared Library
 
