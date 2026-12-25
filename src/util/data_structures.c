@@ -1877,8 +1877,9 @@ bool store_bytehex_list(char * start, int len, void * data_struct, Byte_Appender
 
    char * curpos = buf;
    char * nexttok;
+   char * saveptr = NULL;
    Byte   byteVal = 0x00;    // initialization logically unnecessary, but makes compiler happy
-   while ( (nexttok = strtok(curpos, " ")) != NULL) {
+   while ( (nexttok = strtok_r(curpos, " ", &saveptr)) != NULL) {
       if (curpos)
          curpos = NULL;     // for all calls after first
       int ln = strlen(nexttok);

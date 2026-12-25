@@ -2,8 +2,8 @@
  *
  *  Standalone unit tests for the abstract data types in
  *  src/util/data_structures.c: Byte_Value_Array (bva_*), Bit_Set_256 (bs256_*),
- *  Value_Name_Title lookups (vnt_*), Buffer (buffer_*), and
- *  Circular_String_Buffer (csb_*).
+ *  Value_Name_Title lookups (vnt_*), Buffer (buffer_*),
+ *  Circular_String_Buffer (csb_*), and store_bytehex_list().
  *
  *  Prints one line per failing check and a summary; exit status is 0 if all
  *  checks pass, 1 otherwise.
@@ -266,6 +266,51 @@ static void test_csb(void) {
    csb_free(csb2, true);
 }
 
+static void ck_store_bytehex_list(char * hex, bool expected_ok, const char * expected_values) {
+   Byte_Value_Array bva = bva_create();
+   bool ok = store_bytehex_list(hex, strlen(hex), bva, bva_appender);
+   char * values = bva_as_string(bva, true, " ");
+   total++;
+   if (ok != expected_ok || strcmp(values, expected_values) != 0) {
+      failed++;
+      printf("FAIL  store_bytehex_list(\"%s\") -> %s, \"%s\", expected %s, \"%s\"\n",
+             hex, ok ? "true" : "false", values,
+             expected_ok ? "true" : "false", expected_values);
+   }
+   free(values);
+   bva_free(bva);
+}
+
+// Appender that tokenizes another string with strtok() while the caller is
+// tokenizing its own.  If the caller used strtok() instead of strtok_r(),
+// its next call would continue on this string.
+static void tokenizing_appender(void * data_struct, Byte val) {
+   bva_appender(data_struct, val);
+   static char other[6];     // static: outlives the call if the caller used strtok()
+   strcpy(other, "zz yy");
+   for (char * tok = strtok(other, " "); tok; tok = strtok(NULL, " "))
+      ;
+}
+
+static void test_store_bytehex_list(void) {
+   ck_store_bytehex_list("",          true,  "");
+   ck_store_bytehex_list("01 02 0F",  true,  "01 02 0f");
+   ck_store_bytehex_list("  01  02 ", true,  "01 02");
+   ck_store_bytehex_list("01 2 03",   false, "01 03");     // single digit
+   ck_store_bytehex_list("01 0203",   false, "01");        // not separated by spaces
+   ck_store_bytehex_list("01 GG",     false, "01");
+
+   // reentrant: the appender's own strtok() calls don't disturb the caller
+   Byte_Value_Array bva = bva_create();
+   char * hex = "01 02 03";
+   bool ok = store_bytehex_list(hex, strlen(hex), bva, tokenizing_appender);
+   CK(ok);
+   char * values = bva_as_string(bva, true, " ");
+   CK_STR(values, "01 02 03");
+   free(values);
+   bva_free(bva);
+}
+
 int main(int argc, char ** argv) {
    setvbuf(stdout, NULL, _IONBF, 0);   // so output survives a crash
 
@@ -274,6 +319,7 @@ int main(int argc, char ** argv) {
    test_vnt();
    test_buffer();
    test_csb();
+   test_store_bytehex_list();
 
    printf("\n%s: %d checks, %d passed, %d failed\n",
           (failed == 0) ? "PASS" : "FAIL", total, total - failed, failed);
