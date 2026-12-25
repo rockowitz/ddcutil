@@ -35,6 +35,18 @@
 static DDCA_Trace_Group TRACE_GROUP = DDCA_TRC_CONN;
 
 
+// The caller holds master_dw_mutex, which serializes updates to dispno_max.
+// API threads filtering all_display_refs read dref->dispno under the list
+// mutex.  A dref being rechecked is already in that list.
+void dw_assign_display_number(Display_Ref * dref) {
+   bool debug = false;
+   DBGTRC_EXECUTED(debug, TRACE_GROUP, "dref=%s", dref_repr_t(dref));
+   g_mutex_lock(&all_display_refs_mutex);
+   dref->dispno = ++dispno_max;
+   g_mutex_unlock(&all_display_refs_mutex);
+}
+
+
 /** Adds a Display_Ref to the array of all Display_Refs
  *  in a thread safe manner.
  *
@@ -158,7 +170,7 @@ Display_Ref * dw_add_display_by_businfo(I2C_Bus_Info * businfo) {
       if (!(dref->flags & DREF_DDC_COMMUNICATION_WORKING))
          dref->dispno = DISPNO_INVALID;
       else
-         dref->dispno = ++dispno_max;
+         dw_assign_display_number(dref);
       dw_add_display_ref(dref);
    }
    errinfo_free(err);
@@ -185,6 +197,18 @@ Display_Ref * dw_remove_display_by_businfo(I2C_Bus_Info * businfo) {
 
    int busno = businfo->busno;
    Display_Ref * dref = GET_DREF_BY_BUSNO(busno, /*ignore_invalid*/ true);
+   // An invalid display is invisible to the lookup above but may have a
+   // pending DDC recheck. Retire it before the bus is reset or reused.
+   if (!dref) {
+      GPtrArray * refs = ddc_get_filtered_display_refs(true, false);
+      for (guint i = 0; i < refs->len; i++) {
+         Display_Ref * pending = g_ptr_array_index(refs, i);
+         if (pending->dispno == DISPNO_INVALID && DREF_IO_MODE(pending) == DDCA_IO_I2C &&
+             DREF_BUSNO(pending) == busno)
+            mark_display_ref_disconnected(pending);
+      }
+      g_ptr_array_free(refs, true);
+   }
    i2c_reset_bus_info(businfo);
    char buf[100];
    g_snprintf(buf, 100, "Removing connected display on bus %d", busno);
@@ -211,6 +235,7 @@ Display_Ref * dw_remove_display_by_businfo(I2C_Bus_Info * businfo) {
 
 
 void init_dw_dref()  {
+   RTTI_ADD_FUNC(dw_assign_display_number);
    RTTI_ADD_FUNC(dw_add_display_by_businfo);
    RTTI_ADD_FUNC(dw_add_display_ref);
    RTTI_ADD_FUNC(dw_remove_display_by_businfo);

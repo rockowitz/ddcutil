@@ -12,6 +12,7 @@
 #include "base/displays.h"
 #include "base/i2c_bus_base.h"
 
+void         dw_assign_display_number(Display_Ref * dref);
 void         dw_add_display_ref(Display_Ref * dref);
 Display_Ref* dw_add_display_by_businfo(I2C_Bus_Info * businfo);
 Display_Ref* dw_remove_display_by_businfo(I2C_Bus_Info * businfo);

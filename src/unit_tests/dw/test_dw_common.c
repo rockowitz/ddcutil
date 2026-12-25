@@ -40,6 +40,7 @@
 #include "base/displays.h"
 
 #include "dw/dw_common.h"
+#include "dw/dw_recheck.h"
 
 static int total = 0;
 static int failed = 0;
@@ -184,6 +185,36 @@ static void test_dw_free_watch_displays_data(void) {
 }
 
 
+static void test_recheck_lock(void) {
+   Display_Ref ref = {0};
+   terminate_watch_thread = false;
+   bool locked = dw_lock_for_recheck(&ref);
+   CK(locked);
+   if (locked)
+      g_mutex_unlock(&master_dw_mutex);
+
+   // A queued reference may be retired before either worker takes the lock.
+   ref.disconnected = true;
+   locked = dw_lock_for_recheck(&ref);
+   CK(!locked);
+   if (locked)
+      g_mutex_unlock(&master_dw_mutex);
+   bool available = g_mutex_trylock(&master_dw_mutex);
+   CK(available);
+   if (available)
+      g_mutex_unlock(&master_dw_mutex);
+
+   ref.disconnected = false;
+   terminate_watch_thread = true;
+   locked = dw_lock_for_recheck(&ref);
+   CK(!locked);
+   if (locked)
+      g_mutex_unlock(&master_dw_mutex);
+   terminate_watch_thread = false;
+   g_mutex_clear(&ref.disconnect_mutex);
+}
+
+
 static void test_active_callback_threads(void) {
    CK_INT(active_callback_thread_ct(), 0);
 
@@ -222,6 +253,7 @@ int main(int argc, char ** argv) {
    test_dw_sleep_spent_by_suspend();
    test_dw_terminate_if_invalid_thread_or_process_valid();
    test_dw_free_watch_displays_data();
+   test_recheck_lock();
    test_active_callback_threads();
 
    printf("\n%s: %d checks, %d passed, %d failed\n",

@@ -12,6 +12,7 @@
 
 #include "public/ddcutil_types.h"
 
+#include "util/dbus_util.h"
 #include "util/timestamp.h"
 #include "util/traced_function_stack.h"
 
@@ -24,6 +25,7 @@
 #include "ddc/ddc_initial_checks.h"
 
 #include "dw_common.h"
+#include "dw_dref.h"
 #include "dw_status_events.h"
 
 #include "dw_recheck.h"
@@ -103,16 +105,50 @@ init_recheck_queue() {
 }
 
 
+// Both the producer and consumer must have stopped. Redetection frees
+// the display refs held by any entries the manager did not pick up.
+void dw_clear_recheck_queue(void) {
+   bool debug = false;
+   DBGTRC_EXECUTED(debug, TRACE_GROUP, "recheck_queue=%p", recheck_queue);
+   Recheck_Queue_Entry * entry;
+   while ((entry = g_async_queue_try_pop(recheck_queue)) != NULL)
+      dw_free_recheck_queue_entry(entry);
+}
+
+
 static void destroy_recheck_queue() {
    bool debug = false;
    DBGTRC_EXECUTED(debug, TRACE_GROUP,"recheck_queue=%p", recheck_queue);
    if (recheck_queue) {
-      Recheck_Queue_Entry * rqe;
-      while ((rqe = g_async_queue_try_pop(recheck_queue)) != NULL)
-         dw_free_recheck_queue_entry(rqe);
+      dw_clear_recheck_queue();
       g_async_queue_unref(recheck_queue);
       recheck_queue = NULL;
    }
+}
+
+
+// The initial scan may see EDID and a responsive DDC address before
+// Get VCP works. EDID can then stay present without any hotplug event.
+bool dw_needs_initial_recheck(Display_Ref * dref) {
+   bool debug = false;
+   DBGTRC_STARTING(debug, TRACE_GROUP, "dref=%s", dref_repr_t(dref));
+   bool candidate = false;
+
+   if (DREF_IO_MODE(dref) != DDCA_IO_I2C || dref->dispno != DISPNO_INVALID ||
+       !(dref->flags & DREF_DDC_COMMUNICATION_CHECKED) ||
+       (dref->flags & (DREF_DDC_COMMUNICATION_WORKING | DREF_TRANSIENT | DREF_MMK_IGNORED | DREF_DDC_BUSY)))
+      goto bye;
+
+   g_mutex_lock(&dref->disconnect_mutex);
+   I2C_Bus_Info * bus = dref->detail;
+   candidate = !dref->disconnected && bus && !bus->removed &&
+               (bus->flags & I2C_BUS_ADDR_X37) &&
+               !(bus->flags & (I2C_BUS_LAPTOP | I2C_BUS_DDC_DISABLED));
+   g_mutex_unlock(&dref->disconnect_mutex);
+
+bye:
+   DBGTRC_RET_BOOL(debug, TRACE_GROUP, candidate, "");
+   return candidate;
 }
 
 
@@ -175,6 +211,45 @@ STATIC void dw_defer_recheck_while_event_pending() {
       dw_split_sleep(check_interval_millis);
       deferred_millis += check_interval_millis;
    }
+}
+
+
+// Both recheck algorithms wait outside master_dw_mutex so the watch thread
+// can process hotplug events. Only a successful caller owns the mutex.
+bool dw_lock_for_recheck(Display_Ref * dref) {
+   bool debug = false;
+   DBGTRC_STARTING(debug, TRACE_GROUP, "dref=%s", dref_repr_t(dref));
+   bool locked = false;
+
+   while (!terminate_watch_thread) {
+      dw_defer_recheck_while_event_pending();
+      dw_wait_while_sleep_cycle_open();
+      if (terminate_watch_thread)
+         break;
+
+      DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Locking master_dw_mutex, thread_id = %d", TID());
+      g_mutex_lock(&master_dw_mutex);
+#ifdef USE_DBUS
+      // PrepareForSleep may have arrived while we waited for the mutex.
+      if (ldbus_in_open_sleep_cycle(NULL)) {
+         DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Unlocking master_dw_mutex, thread_id = %d", TID());
+         g_mutex_unlock(&master_dw_mutex);
+         continue;
+      }
+#endif
+      g_mutex_lock(&dref->disconnect_mutex);
+      bool disconnected = dref->disconnected;
+      g_mutex_unlock(&dref->disconnect_mutex);
+      locked = !terminate_watch_thread && !disconnected;
+      if (!locked) {
+         DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Unlocking master_dw_mutex, thread_id = %d", TID());
+         g_mutex_unlock(&master_dw_mutex);
+      }
+      break;
+   }
+
+   DBGTRC_RET_BOOL(debug, TRACE_GROUP, locked, "");
+   return locked;
 }
 
 
@@ -252,7 +327,7 @@ dw_recheck_and_emit( Recheck_Queue_Entry* rqe) {
           emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
               "ddc became enabled for %s after %ld milliseconds",
                dref_reprx_t(dref), NANOS2MILLIS(cur_realtime_nanosec() - rqe->initial_ts_nanos));
-          dref->dispno = ++dispno_max;
+          dw_assign_display_number(dref);
 
           DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "locking process_event_mutex");
           g_mutex_lock(&process_event_mutex);
@@ -281,7 +356,9 @@ dw_recheck_and_emit( Recheck_Queue_Entry* rqe) {
               "Display %s no longer detected after %"PRIu64" milliseconds",
               dref_reprx_t(dref),
               NANOS2MILLIS(cur_time_nanos - rqe->initial_ts_nanos));
+          g_mutex_lock(&all_display_refs_mutex);
           dref->dispno = DISPNO_REMOVED;
+          g_mutex_unlock(&all_display_refs_mutex);
           DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "locking process_event_mutex");
           g_mutex_lock(&process_event_mutex);
           dw_emit_or_queue_display_status_event(
@@ -326,57 +403,41 @@ gpointer dw_worker_thread_func(gpointer data) {
     while (!terminate_watch_thread && retry) {
        int sleep_ms = retry_thread_sleep_factor_millisec * (1 << rqe->sleepctr);
        dw_split_sleep(sleep_ms);
-       if (terminate_watch_thread) {
+       if (!dw_lock_for_recheck(dref))
           break;
-       }
 
-       dw_defer_recheck_while_event_pending();
-       if (terminate_watch_thread) {
-          break;
-       }
-
-       DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Locking master_dw_mutex, thread_id = %d", TID());
-       g_mutex_lock(&master_dw_mutex);   // needed?
        Error_Info * err = dw_recheck_and_emit(rqe);
        DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "after dw_recheck_dref(), dref->flags=%s",
              interpret_dref_flags_t(dref->flags));
 
-       // 5 cases
-       // dref->flags is examined below, so master_dw_mutex must stay held until
-       // that examination is complete, matching every other writer of dref->flags.
-       if (!err) {
-          if (dref->flags&DREF_DDC_COMMUNICATION_WORKING) {
-             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "DDC communication for %s became enabled after %d tries.", dref_repr_t(dref), rqe->sleepctr);
-             retry = false;
-          }
-          else if (rqe->sleepctr >= max_sleepctr) {
-                emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
-                        "ddc did not become enabled for %s after %d retries",
-                         dref_reprx_t(rqe->dref), max_sleepctr);
-                DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "DDC communication for %s did not become enabled after %d tries.", dref_repr_t(dref), rqe->sleepctr);
-            retry = false;
-          }
-          else {
-             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
-                          "ddc still not enabled for %s, retrying at %d tries.  Retrying",
-                          dref_reprx_t(rqe->dref), rqe->sleepctr);
-          }
+       int tries = rqe->sleepctr + 1;
+       if (ERRINFO_STATUS(err) == DDCRC_DISCONNECTED) {
+          DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
+                "Display %s has become disconnected, will be handled on next iteration of main watch loop",
+                dref_repr_t(dref));
+          errinfo_free(err);
+          retry = false;
+       }
+       else if (!err && (dref->flags & DREF_DDC_COMMUNICATION_WORKING)) {
+          DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "DDC communication for %s became enabled on attempt %d.",
+                dref_repr_t(dref), tries);
+          retry = false;
        }
        else {
-          if (ERRINFO_STATUS(err) == DDCRC_DISCONNECTED) {
-             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
-                   "Display %s has become disconnected, will be handled on next iteration of main watch loop");
-             errinfo_free(err);
-             err = NULL;
+          // Errors and probes that leave the working flag clear share the same retry budget.
+          ERRINFO_FREE_WITH_REPORT(err, IS_DBGTRC(debug, DDCA_TRC_NONE) || is_report_ddc_errors_enabled());
+          if (rqe->sleepctr >= max_sleepctr) {
+             emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
+                   "ddc did not become enabled for %s after %d retries",
+                   dref_reprx_t(dref), max_sleepctr);
+             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "DDC communication for %s did not become enabled after %d tries.",
+                   dref_repr_t(dref), tries);
              retry = false;
           }
           else {
-             // it's a real error
-             ERRINFO_FREE_WITH_REPORT(err, IS_DBGTRC(debug, DDCA_TRC_NONE) ||  is_report_ddc_errors_enabled() );
-             err = NULL;
+             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "ddc still not enabled for %s after attempt %d.  Retrying",
+                   dref_reprx_t(dref), tries);
           }
-          err = NULL;
-
        }
 
        DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Unlocking master_dw_mutex, thread_id = %d", TID());
@@ -536,18 +597,13 @@ gpointer dw_recheck_displays_func(gpointer data) {
          continue;
       }
 
-      dw_defer_recheck_while_event_pending();
-      if (terminate_watch_thread) {
+      Display_Ref * dref = rqe->dref;
+      if (!dw_lock_for_recheck(dref)) {
          dw_free_recheck_queue_entry(rqe);
-         break;
+         continue;
       }
 
-      DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Locking master_dw_mutex, thread_id = %d", TID());
-      g_mutex_lock(&master_dw_mutex);
-
-      Display_Ref * dref = rqe->dref;
-      // DBGMSG("   rechecking %s", dref_repr_t(dref));
-      Error_Info * err = dw_recheck_dref(dref);    // <===
+      Error_Info * err = dw_recheck_dref(dref);
       DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "after dw_recheck_dref(), dref->flags=%s",
             interpret_dref_flags_t(dref->flags));
       // dbgrpt_display_ref(dref,false,2);
@@ -556,7 +612,7 @@ gpointer dw_recheck_displays_func(gpointer data) {
             emit_recheck_debug_msg(debug, DDCA_SYSLOG_NOTICE,
                 "ddc became enabled for %s after %ld milliseconds",
                  dref_reprx_t(dref), NANOS2MILLIS(cur_realtime_nanosec() - rqe->initial_ts_nanos));
-            dref->dispno = ++dispno_max;
+            dw_assign_display_number(dref);
 
             DBGTRC_NOPREFIX(false, DDCA_TRC_NONE, "locking process_event_mutex");
             g_mutex_lock(&process_event_mutex);
@@ -593,7 +649,9 @@ gpointer dw_recheck_displays_func(gpointer data) {
                 dref_reprx_t(dref),
                 NANOS2MILLIS(cur_time_nanos - rqe->initial_ts_nanos));
 
+            g_mutex_lock(&all_display_refs_mutex);
             dref->dispno = DISPNO_REMOVED;
+            g_mutex_unlock(&all_display_refs_mutex);
              dw_emit_or_queue_display_status_event(
                    DDCA_EVENT_DISPLAY_DISCONNECTED,
                    dref->drm_connector,
@@ -651,6 +709,12 @@ void init_dw_recheck() {
    bool debug = false;
    DBGTRC_EXECUTED(debug, TRACE_GROUP, "");
    init_recheck_queue();
+   RTTI_ADD_FUNC(dw_clear_recheck_queue);
+   RTTI_ADD_FUNC(dw_needs_initial_recheck);
+   RTTI_ADD_FUNC(dw_lock_for_recheck);
+   RTTI_ADD_FUNC(dw_recheck_and_emit);
+   RTTI_ADD_FUNC(dw_worker_thread_func);
+   RTTI_ADD_FUNC(dw_manager_recheck_thread_func);
    RTTI_ADD_FUNC(dw_put_recheck_queue);
    RTTI_ADD_FUNC(dw_recheck_dref);
    RTTI_ADD_FUNC(dw_recheck_displays_func);
