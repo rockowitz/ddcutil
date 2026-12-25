@@ -1,4 +1,4 @@
-## [3.0.3] 2026-12-16
+## [3.0.3] 2026-12-25
 
 This release contains performance improvements and a large number of relatively
 minor bug fixes for specific situations.
@@ -140,6 +140,16 @@ minor bug fixes for specific situations.
   on the MSI G27C6 and AOC C24G2.  Previously the commands list and feature 
   value lists in such a string were reported as invalid.  Single digit values
   are no longer accepted in the commands list.  Addresses Pull Request #673.
+  Other capabilities string parsing changes:
+  - Spaces may separate a feature code from its value list, e.g. "60 (01 03)".
+  - An empty segment, e.g. "model()", is reported and treated as an empty
+    value.  Previously parsing stopped and the rest of the string was ignored.
+  - A repeated cmds, vcp, model, or mccs_ver segment is reported.  The later
+    segment replaces the earlier one.
+  - An invalid feature code is reported once, with the entire token, and a
+    value list without a feature code is reported as such.
+  - Fixed a segfault when whitespace preceded the closing parenthesis of the
+    capabilities string, e.g. "(prot(monitor)vcp(10 12) )".
 - Performance
   - Default max wait time when opening a /dev/i2c device decreased from 1000 ms 
     to 100 ms.
