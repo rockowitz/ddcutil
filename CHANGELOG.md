@@ -118,6 +118,18 @@ minor bug fixes for specific situations.
   of finished workers.  Pull Request #679.
 - When display change detection rechecked a display, the communication error
   summary from the previous check was leaked.  Pull Request #679.
+- When display change detection starts, displays that respond on slave 
+  address x37 but whose DDC communication is not yet working are rechecked.
+  Previously, if the monitor's EDID stayed readable, no connection change was 
+  seen and the display remained unusable for the rest of the session. Laptop 
+  panels, ignored or busy displays, and buses with DDC disabled are not 
+  rechecked.  Issue #678, Pull Request #680.
+- Display rechecks wait while a sleep cycle is in progress, and a display
+  that has been disconnected is no longer probed. 
+  Pull Request #680.
+- A recheck that fails with a communication error now counts against the 
+  retry limit.  Previously such failures were retried without limit.  
+  Pull Request #680.
 
 #### Other Changes
 
