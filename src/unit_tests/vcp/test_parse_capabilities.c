@@ -103,6 +103,30 @@ static void test_store_bytehex_list_lenient(void) {
 }
 
 
+// Appender that tokenizes another string with strtok() while the caller is
+// tokenizing its own.  If the caller used strtok() instead of strtok_r(),
+// its next call would continue on this string.
+static void tokenizing_appender(void * data_struct, Byte val) {
+   bva_appender(data_struct, val);
+   static char other[6];     // static: outlives the call if the caller used strtok()
+   strcpy(other, "zz yy");
+   for (char * tok = strtok(other, " "); tok; tok = strtok(NULL, " "))
+      ;
+}
+
+
+static void test_store_bytehex_list_lenient_reentrant(void) {
+   Byte_Value_Array bva = bva_create();
+   char * hex = "01 0203 04";
+   bool ok = store_bytehex_list_lenient(hex, strlen(hex), false, bva, tokenizing_appender);
+   CK(ok);
+   char * values = bva_as_string(bva, true, " ");
+   CK_STR(values, "01 02 03 04");
+   free(values);
+   bva_free(bva);
+}
+
+
 //
 // parse_capabilities_feature(), free_capabilities_feature_record()
 //
@@ -115,7 +139,7 @@ static void test_no_values(void) {
       CK_INT(vfr->feature_id, 0x10);
       CK(vfr->value_string == NULL);
       CK(vfr->values == NULL);
-      CK_INT(vfr->valid_values, false);   // never set, calloc'd to 0
+      CK(vfr->valid_values);              // no value list is valid
       free_capabilities_feature_record(vfr);
    }
    CK_INT(errmsgs->len, 0);
@@ -177,17 +201,7 @@ static void test_simple_valid_string(void) {
          "vcp(02 04 05 10 12 60(01 03 11) AC AE B6)mccs_ver(2.1))");
    CK(pcaps != NULL);
    if (pcaps) {
-      // Quirk, not a parse error: Capabilities_Feature_Record.valid_values is
-      // calloc'd to false and is only ever set to true when the feature has
-      // a parenthesized value list (see parse_capabilities_feature()); a
-      // bare feature code like "02" leaves it false, which
-      // parse_vcp_segment() then downgrades to CAPABILITIES_USABLE even
-      // though nothing is actually invalid. Since almost every real
-      // capabilities string mixes bare and parenthesized feature codes,
-      // CAPABILITIES_VALID is essentially unreachable in practice for a
-      // vcp() segment with more than one feature -- CAPABILITIES_USABLE is
-      // the realistic expected value here, not evidence of a parse problem.
-      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->caps_validity, CAPABILITIES_VALID);
       CK_STR(pcaps->model, "Test Monitor");
       CK_STR(pcaps->mccs_version_string, "2.1");
       CK_INT(pcaps->parsed_mccs_version.major, 2);
@@ -352,6 +366,7 @@ static void ck_feature_no_values(Parsed_Capabilities * pcaps, Byte feature_id) {
    if (vfr) {
       CK(vfr->value_string == NULL);
       CK(vfr->values == NULL);
+      CK(vfr->valid_values);
    }
 }
 
@@ -372,7 +387,7 @@ static void test_sample_simple(void) {
          "(alpha(adsf)vcp(10 20 30(31 32) ))");
    CK(pcaps != NULL);
    if (pcaps) {
-      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->caps_validity, CAPABILITIES_VALID);
       CK_INT(pcaps->messages->len, 0);
       CK(pcaps->model == NULL);
       CK(pcaps->mccs_version_string == NULL);
@@ -451,7 +466,7 @@ static void test_sample_wacom_one_13(void) {
          "mswhql(1)asset_eep(40)mccs_ver(2.2))");
    CK(pcaps != NULL);
    if (pcaps) {
-      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->caps_validity, CAPABILITIES_VALID);
       CK_INT(pcaps->messages->len, 0);
       CK_STR(pcaps->model, "Wacom One 13");
       CK_STR(pcaps->mccs_version_string, "2.2");
@@ -592,12 +607,236 @@ static void test_capabilities_validity_name(void) {
 }
 
 
+static void test_whitespace_before_closing_paren(void) {
+   // Only whitespace remains after the last segment
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)vcp(10 12) )");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_VALID);
+      CK_INT(pcaps->messages->len, 0);
+      CK(pcaps->raw_vcp_features_seen);
+      CK_INT(pcaps->vcp_features->len, 2);
+      ck_feature_no_values(pcaps, 0x10);
+      ck_feature_no_values(pcaps, 0x12);
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Nothing but whitespace inside the parens
+   pcaps = parse_capabilities_string("(  )");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_VALID);
+      CK_INT(pcaps->messages->len, 0);
+      CK(!pcaps->raw_vcp_features_seen);
+      CK_INT(pcaps->vcp_features->len, 0);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_spaces_before_value_list(void) {
+   // one space, several spaces, no space, and a feature without values
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(vcp(10 (01 02) 12   (03)14(05) 16))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_VALID);
+      CK_INT(pcaps->messages->len, 0);
+      CK_INT(pcaps->vcp_features->len, 4);
+      ck_feature_values(pcaps, 0x10, "01 02");
+      ck_feature_values(pcaps, 0x12, "03");
+      ck_feature_values(pcaps, 0x14, "05");
+      ck_feature_no_values(pcaps, 0x16);
+      free_parsed_capabilities(pcaps);
+   }
+
+   // only feature in the segment
+   pcaps = parse_capabilities_string("(vcp(60 (01 02)))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_VALID);
+      CK_INT(pcaps->messages->len, 0);
+      CK_INT(pcaps->vcp_features->len, 1);
+      ck_feature_values(pcaps, 0x60, "01 02");
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_duplicate_segments(void) {
+   // Later cmds, model, mccs_ver segments replace earlier ones
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(model(First)cmds(01 02)mccs_ver(2.0)vcp(10)"
+         "model(Second)cmds(03 0C)mccs_ver(2.1))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 3);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Duplicate model segment");
+      CK_STR(g_ptr_array_index(pcaps->messages, 1), "Duplicate cmds segment");
+      CK_STR(g_ptr_array_index(pcaps->messages, 2), "Duplicate mccs_ver segment");
+      CK_STR(pcaps->model, "Second");
+      CK_STR(pcaps->mccs_version_string, "2.1");
+      CK_INT(pcaps->parsed_mccs_version.major, 2);
+      CK_INT(pcaps->parsed_mccs_version.minor, 1);
+      CK(pcaps->raw_cmds_segment_valid);
+      CK(pcaps->commands != NULL);
+      if (pcaps->commands) {
+         char * commands = bva_as_string(pcaps->commands, true, " ");
+         CK_STR(commands, "03 0c");
+         free(commands);
+      }
+      CK_INT(pcaps->vcp_features->len, 1);
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Duplicate of an invalid cmds segment: earlier commands is NULL
+   pcaps = parse_capabilities_string("(cmds(01 2)vcp(10)cmds(03))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 2);    // invalid cmds, duplicate cmds
+      CK(pcaps->commands != NULL);
+      if (pcaps->commands) {
+         char * commands = bva_as_string(pcaps->commands, true, " ");
+         CK_STR(commands, "03");
+         free(commands);
+      }
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Later vcp segment replaces earlier one
+   pcaps = parse_capabilities_string("(vcp(10 12)model(M)vcp(12 14(01 02)))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Duplicate vcp segment");
+      CK(pcaps->raw_vcp_features_seen);
+      CK_INT(pcaps->vcp_features->len, 2);
+      CK(find_feature(pcaps, 0x10) == NULL);
+      ck_feature_no_values(pcaps, 0x12);
+      ck_feature_values(pcaps, 0x14, "01 02");
+      CK_STR(pcaps->model, "M");
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_empty_segments(void) {
+   // Empty segments do not stop parsing; later segments are still processed
+   Parsed_Capabilities * pcaps = parse_capabilities_string(
+         "(prot(monitor)model()cmds()mswhql()vcp(10 12))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 3);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Empty model segment");
+      CK_STR(g_ptr_array_index(pcaps->messages, 1), "Empty cmds segment");
+      CK_STR(g_ptr_array_index(pcaps->messages, 2), "Empty mswhql segment");
+      CK_STR(pcaps->model, "");
+      CK(pcaps->raw_cmds_segment_seen);
+      CK(pcaps->commands != NULL);
+      if (pcaps->commands)
+         CK_INT(bva_length(pcaps->commands), 0);
+      CK_INT(pcaps->vcp_features->len, 2);
+      ck_feature_no_values(pcaps, 0x10);
+      ck_feature_no_values(pcaps, 0x12);
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Empty vcp segment
+   pcaps = parse_capabilities_string("(model(M)vcp())");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Empty vcp segment");
+      CK(pcaps->raw_vcp_features_seen);
+      CK_INT(pcaps->vcp_features->len, 0);
+      CK_STR(pcaps->model, "M");
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Empty mccs_ver segment: only the empty segment message
+   pcaps = parse_capabilities_string("(mccs_ver()vcp(10))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Empty mccs_ver segment");
+      CK_STR(pcaps->mccs_version_string, "");
+      CK_INT(pcaps->vcp_features->len, 1);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_invalid_feature_code_token(void) {
+   // Invalid token longer than 2 characters gives one message, its value list is skipped
+   Parsed_Capabilities * pcaps = parse_capabilities_string("(vcp(GGG(01) 10))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Feature GGG (Invalid code)");
+      CK_INT(pcaps->vcp_features->len, 1);
+      ck_feature_no_values(pcaps, 0x10);
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Valid codes run together are still split; invalid start reports the whole token
+   pcaps = parse_capabilities_string("(vcp(1020 1G0 30))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Feature 1G0 (Invalid code)");
+      CK_INT(pcaps->vcp_features->len, 3);
+      ck_feature_no_values(pcaps, 0x10);
+      ck_feature_no_values(pcaps, 0x20);
+      ck_feature_no_values(pcaps, 0x30);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
+static void test_missing_feature_code(void) {
+   // Value list following another value list: (02) has no feature code
+   Parsed_Capabilities * pcaps = parse_capabilities_string("(vcp(60(01)(02) 10))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Missing feature code before value list");
+      CK_INT(pcaps->vcp_features->len, 2);
+      ck_feature_values(pcaps, 0x60, "01");
+      ck_feature_no_values(pcaps, 0x10);
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Value list at the start of the vcp segment
+   pcaps = parse_capabilities_string("(vcp((01) 10))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 1);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Missing feature code before value list");
+      CK_INT(pcaps->vcp_features->len, 1);
+      ck_feature_no_values(pcaps, 0x10);
+      free_parsed_capabilities(pcaps);
+   }
+}
+
+
 int main(int argc, char ** argv) {
    setvbuf(stdout, NULL, _IONBF, 0);   // so output survives a crash
 
    init_vcp_feature_codes();
 
    test_store_bytehex_list_lenient();
+   test_store_bytehex_list_lenient_reentrant();
 
    test_no_values();
    test_valid_value_list();
@@ -619,6 +858,12 @@ int main(int argc, char ** argv) {
    test_invalid_mccs_version();
    test_no_surrounding_parens();
    test_empty_string();
+   test_whitespace_before_closing_paren();
+   test_spaces_before_value_list();
+   test_duplicate_segments();
+   test_empty_segments();
+   test_missing_feature_code();
+   test_invalid_feature_code_token();
    test_supports_table_commands();
    test_capabilities_validity_name();
 

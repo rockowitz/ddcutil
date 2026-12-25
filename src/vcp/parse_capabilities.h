@@ -20,6 +20,16 @@
 
 #include "vcp/vcp_feature_codes.h"
 
+// Common Functions
+
+bool store_bytehex_list_lenient(
+      char *        start,
+      int           len,
+      bool          allow_single_char_value,
+      void *        data_struct,
+      Byte_Appender appender);
+
+// Capabilities_Feature_Record
 
 // define both for testing
 #define CFR_BVA     // Use Byte_Value_Array for values
@@ -39,9 +49,9 @@ typedef struct {
 } Capabilities_Feature_Record;
 
 Capabilities_Feature_Record * parse_capabilities_feature(
-      Byte   feature_id,
-      char * value_string_start,
-      int    value_string_len,
+      Byte       feature_id,
+      char*      value_string_start,
+      int        value_string_len,
       GPtrArray* error_messages);
 
 void free_capabilities_feature_record(
@@ -50,20 +60,13 @@ void free_capabilities_feature_record(
 void dbgrpt_capabilities_feature_record(
       Capabilities_Feature_Record * vfr, int depth);
 
-bool store_bytehex_list_lenient(
-      char *        start,
-      int           len,
-      bool          allow_single_char_value,
-      void *        data_struct,
-      Byte_Appender appender);
-
+// Parsed_Capabilities
 
 typedef enum {
    CAPABILITIES_VALID,
    CAPABILITIES_USABLE,
    CAPABILITIES_INVALID
 } Parsed_Capabilities_Validity;
-
 
 #define PARSED_CAPABILITIES_MARKER "CAPA"
 /** Contains parsed capabilities information */
@@ -83,19 +86,15 @@ typedef struct {
    GPtrArray *             messages;
 } Parsed_Capabilities;
 
-
+char *               capabilities_validity_name(Parsed_Capabilities_Validity validity);
 Parsed_Capabilities* parse_capabilities_string(const char * capabilities);
 void                 free_parsed_capabilities(Parsed_Capabilities * pcaps);
 Bit_Set_256          get_parsed_capabilities_feature_ids(Parsed_Capabilities * pcaps, bool readable_only);
 bool                 parsed_capabilities_supports_table_commands(Parsed_Capabilities * pcaps);
-char *               capabilities_validity_name(Parsed_Capabilities_Validity validity);
-// char *            parsed_capabilities_validity_name(Parsed_Capabilities_Validity validity); // unimplemented
 void                 dbgrpt_parsed_capabilities(Parsed_Capabilities * pcaps, int depth);
+
+// Initialization
+
 void                 init_parse_capabilities();
-
-
-// Tests
-// void test_segments();
-// void test_parse_caps();
 
 #endif /* PARSE_CAPABILITIES_H_ */
