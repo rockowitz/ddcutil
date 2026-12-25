@@ -407,7 +407,7 @@ gpointer dw_worker_thread_func(gpointer data) {
           break;
 
        Error_Info * err = dw_recheck_and_emit(rqe);
-       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "after dw_recheck_dref(), dref->flags=%s",
+       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "after dw_recheck_and_emit(), dref->flags=%s",
              interpret_dref_flags_t(dref->flags));
 
        int tries = rqe->sleepctr + 1;

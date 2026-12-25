@@ -181,8 +181,8 @@ bool store_bytehex_list_lenient(
  *          NULL if a parsing error
  *
  *  @remark
- *  Alternatively, return a ByteBitFlag value, or pass a
- *  preallocated ByteBitFlag instance
+ *  Alternatively, return a #Bit_Set_256 value, or pass a
+ *  preallocated #Bit_Set_256 instance
  *
  *  @remark
  *  On most monitors, the values are separated by spaces. However, some

@@ -1861,6 +1861,8 @@ void bs256_appender(void * data_struct, Byte val) {
 
 /** Stores a list of bytehex values in either a **Byte_Value_Array**, or a **Bit_Set_256**.
  *
+ * Values are separated by spaces, and each must be exactly 2 hex digits.
+ *
  * @param start starting address of hex values
  * @param len   length of hex values
  * @param data_struct opaque handle to either a **Byte_Value_Array** or a **Bit_Set_256**
@@ -1884,7 +1886,7 @@ bool store_bytehex_list(char * start, int len, void * data_struct, Byte_Appender
          curpos = NULL;     // for all calls after first
       int ln = strlen(nexttok);
       bool hexok = false;
-      if (ln == 2) {                // normal case
+      if (ln == 2) {
          // byteVal = hhc_to_byte(nexttok);
          hexok = hhc_to_byte_in_buf(nexttok, &byteVal);
       }
