@@ -718,7 +718,7 @@ bool dw_hotplug_change_handler(
          // A monitor switched off at startup may still answer EDID reads but
          // not x37 (the Samsung LS34A650U is one).  Its dref is also assigned
          // DISPNO_INVALID, but is not queued.  Switching it on wakes the watch
-         // thread, udev reporting the connector change, but the scan compares
+         // thread when udev reports the connector change, but the scan compares
          // only EDID presence and that has not changed.  So this handler is
          // never called, DDC is never re-tested, and neither DDCA_EVENT_DDC_ENABLED
          // nor a connect is emitted.  A client started before the monitor is
