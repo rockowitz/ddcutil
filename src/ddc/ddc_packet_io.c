@@ -117,6 +117,48 @@ DDCA_Status (*Write_Read_Raw_Function)(
 // Write and read operations that take DDC_Packets
 //
 
+/** Calls #invoke_i2c_writer() and converts its status code to an #Error_Info,
+ *  whose func field identifies the failure as one in the write.
+ *
+ *  @param   fd              file descriptor for open /dev/i2c bus
+ *  @param   slave_address   slave address to write to
+ *  @param   bytect          number of bytes to write
+ *  @param   bytes_to_write  pointer to bytes to be written
+ *  @return  NULL if success, #Error_Info if failure
+ */
+static Error_Info * wrap_invoke_i2c_writer(
+      int    fd,
+      Byte   slave_address,
+      int    bytect,
+      Byte * bytes_to_write)
+{
+   Status_Errno_DDC rc = invoke_i2c_writer(fd, slave_address, bytect, bytes_to_write);
+   return (rc < 0) ? ERRINFO_NEW(rc, NULL) : NULL;
+}
+
+
+/** Calls #invoke_i2c_reader() and converts its status code to an #Error_Info,
+ *  whose func field identifies the failure as one in the read.
+ *
+ *  @param   fd              file descriptor for open /dev/i2c bus
+ *  @param   slave_address   slave address to read from
+ *  @param   read_bytewise   if true, read one byte at a time
+ *  @param   bytect          number of bytes to read
+ *  @param   readbuf         where to return the bytes read
+ *  @return  NULL if success, #Error_Info if failure
+ */
+static Error_Info * wrap_invoke_i2c_reader(
+      int    fd,
+      Byte   slave_address,
+      bool   read_bytewise,
+      int    bytect,
+      Byte * readbuf)
+{
+   Status_Errno_DDC rc = invoke_i2c_reader(fd, slave_address, read_bytewise, bytect, readbuf);
+   return (rc < 0) ? ERRINFO_NEW(rc, NULL) : NULL;
+}
+
+
 /* Writes a DDC request packet to an open I2C bus
  * and returns the raw response.
  *
@@ -129,12 +171,14 @@ DDCA_Status (*Write_Read_Raw_Function)(
  *                    (always equal to max_read_bytes
  *
  * Returns:
- *   0 if success
- *   -errno if error in write
- *   DDCRC_READ_ALL_ZERO
+ *   NULL if success
+ *   Error_Info if failure, either
+ *     with the Error_Info from wrap_invoke_i2c_writer() or
+ *     wrap_invoke_i2c_reader() as its cause, if the write or the read failed
+ *     DDCRC_READ_ALL_ZERO, without a cause, if the response is all zero
  */
 // not static so that function can appear in backtrace
-DDCA_Status ddc_i2c_write_read_raw(
+Error_Info * ddc_i2c_write_read_raw(
          Display_Handle * dh,
          DDC_Packet *     request_packet_ptr,
          bool             read_bytewise,
@@ -168,14 +212,15 @@ DDCA_Status ddc_i2c_write_read_raw(
 #endif
 
    CHECK_DEFERRED_SLEEP(dh);
-   Status_Errno_DDC rc =
-         invoke_i2c_writer(
+   Error_Info * err = NULL;
+   Error_Info * step_err =
+         wrap_invoke_i2c_writer(
                            dh->fd,
                            0x37,
                            get_packet_len(request_packet_ptr)-1,
                            get_packet_start(request_packet_ptr)+1 );
-   DBGMSF(debug, "invoke_i2c_writer() returned %d", rc);
-   if (rc == 0) {
+   DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "wrap_invoke_i2c_writer() returned %s", errinfo_summary(step_err));
+   if (!step_err) {
       TUNED_SLEEP_WITH_TRACE(dh, SE_WRITE_TO_READ, "Called from ddc_i2c_write_read_raw");
 
       // ALTERNATIVE_THAT_DIDNT_WORK:
@@ -184,30 +229,32 @@ DDCA_Status ddc_i2c_write_read_raw(
       // else
 
       CHECK_DEFERRED_SLEEP(dh);
-      rc = invoke_i2c_reader(dh->fd, 0x37, read_bytewise, max_read_bytes, readbuf);
+      step_err = wrap_invoke_i2c_reader(dh->fd, 0x37, read_bytewise, max_read_bytes, readbuf);
 
       // try adding sleep to see if improves capabilities read for P2411H
       // tuned_sleep_i2c_with_trace(SE_POST_READ, __func__, NULL);
       TUNED_SLEEP_WITH_TRACE(dh, SE_POST_READ, "Called from ddc_i2c_write_read_raw");
 
-      if (rc == 0)
+      if (!step_err)
          DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Response bytes: %s",
                                 hexstring3_t(readbuf, max_read_bytes, " ", 1, false) );
 
-      if (rc == 0 && all_bytes_zero(readbuf, max_read_bytes)) {
+      if (!step_err && all_bytes_zero(readbuf, max_read_bytes)) {
          DDCMSG(debug, "All zero response detected in %s", __func__);
-         rc = DDCRC_READ_ALL_ZERO;
+         err = ERRINFO_NEW(DDCRC_READ_ALL_ZERO, NULL);
          // printf("(%s) All zero response.", __func__ );
          // DBGMSG("Request was: %s",
          // hexstring(get_packet_start(request_packet_ptr)+1,get_packet_len(request_packet_ptr)-1));
       }
    }
-   if (rc < 0) {
-      COUNT_STATUS_CODE(rc);
+   if (step_err)
+      err = errinfo_new_with_cause(step_err->status_code, step_err, __func__, NULL);
+   if (err) {
+      COUNT_STATUS_CODE(err->status_code);
    }
 
-   DBGTRC_RET_DDCRC(debug, TRACE_GROUP, rc, "");
-   return rc;
+   DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, err, "");
+   return err;
 }
 
 
@@ -248,10 +295,9 @@ ddc_write_read(
    max_read_bytes++;   //allow for quirk of double 0x6e at start
    Byte * readbuf = calloc(1, max_read_bytes);
    int    bytes_received = max_read_bytes;
-   DDCA_Status    psc;
    *response_packet_ptr_loc = NULL;
 
-   psc = ddc_i2c_write_read_raw(
+   Error_Info * raw_err = ddc_i2c_write_read_raw(
             dh,
             request_packet_ptr,
             read_bytewise,
@@ -259,7 +305,8 @@ ddc_write_read(
             readbuf,
             &bytes_received
      );
-   if (psc >= 0) {
+   DDCA_Status psc = ERRINFO_STATUS(raw_err);
+   if (!raw_err) {
        // readbuf[0] = 0x6e;
        // hex_dump(readbuf, bytes_received+1);
        psc = create_ddc_typed_response_packet(
@@ -291,7 +338,13 @@ ddc_write_read(
    }
    free(readbuf);    // or does response_packet_ptr_loc point into here?
 
-   Error_Info * excp = (psc < 0) ? ERRINFO_NEW(psc,NULL) : NULL;
+   // A failure in ddc_i2c_write_read_raw() is kept as the cause, which records
+   // whether the write or the read failed.
+   Error_Info * excp = NULL;
+   if (raw_err)
+      excp = errinfo_new_with_cause(psc, raw_err, __func__, NULL);
+   else if (psc < 0)
+      excp = ERRINFO_NEW(psc, NULL);
    DBGTRC_RET_ERRINFO_STRUCT(debug, TRACE_GROUP, excp, response_packet_ptr_loc, dbgrpt_packet);
    return excp;
 }
