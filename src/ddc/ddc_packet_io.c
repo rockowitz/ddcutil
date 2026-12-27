@@ -70,6 +70,7 @@ static DDCA_Trace_Group TRACE_GROUP = DDCA_TRC_DDCIO;
 
 bool DDC_Read_Bytewise  = DEFAULT_DDC_READ_BYTEWISE;
 bool simulate_null_msg_means_unsupported = false;
+bool retry_write_eio_error = false;
 
 
 #ifdef DEPRECATED
@@ -156,6 +157,27 @@ static Error_Info * wrap_invoke_i2c_reader(
 {
    Status_Errno_DDC rc = invoke_i2c_reader(fd, slave_address, read_bytewise, bytect, readbuf);
    return (rc < 0) ? ERRINFO_NEW(rc, NULL) : NULL;
+}
+
+
+/** Reports whether an error from #ddc_write_read() was caused by a failed
+ *  write, as opposed to a failed read or an invalid response.
+ *
+ *  The error's cause is the error from #ddc_i2c_write_read_raw(), whose own
+ *  cause, if the write or the read failed, is the error created by
+ *  #wrap_invoke_i2c_writer() or #wrap_invoke_i2c_reader().
+ *
+ *  @param  erec  error returned by #ddc_write_read(), may be NULL
+ *  @return true if the write failed
+ */
+static bool is_write_step_error(Error_Info * erec) {
+   bool result = false;
+   if (erec && erec->cause_ct == 1) {
+      Error_Info * raw_err = erec->causes[0];
+      result = raw_err->cause_ct == 1 &&
+               streq(raw_err->causes[0]->func, "wrap_invoke_i2c_writer");
+   }
+   return result;
 }
 
 
@@ -482,7 +504,9 @@ ddc_classify_write_read_error(
            break;
 
       case (-EIO):
-           retryable = false;     // ??
+           // The caller makes -EIO retryable if the write failed and the
+           // display is known to be present.
+           retryable = false;
            break;
 
       case (-EBADF):
@@ -517,6 +541,25 @@ ddc_classify_write_read_error(
           sbool(result.adjust_remaining_tries_for_null));
    return result;
 }
+
+/** Reports whether a display is known to be present: slave address x37
+ *  answered when its bus was checked, and the display ref has not since
+ *  been marked disconnected.
+ *
+ *  @param  dref  display reference
+ *  @return true if known present
+ */
+static bool is_known_present(Display_Ref * dref) {
+   bool present = false;
+   if (dref->io_path.io_mode == DDCA_IO_I2C) {
+      g_mutex_lock(&dref->disconnect_mutex);
+      I2C_Bus_Info * businfo = (dref->disconnected) ? NULL : dref->detail;
+      present = businfo && (businfo->flags & I2C_BUS_ADDR_X37);
+      g_mutex_unlock(&dref->disconnect_mutex);
+   }
+   return present;
+}
+
 
 /** Wraps #ddc_write_read() in retry logic.
  *
@@ -568,6 +611,8 @@ ddc_write_read_with_retry(
    int  max_tries = (explicit_max_tries > 0) ? explicit_max_tries
                                              : try_data_get_maxtries(WRITE_READ_TRIES_OP);
    int  ddcrc_null_response_max = 3;
+   int  write_eio_ctr = 0;
+   int  write_eio_max = 2;
    Error_Info * master_error = NULL;
    DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,"ddcrc_null_response_max=%d, read_bytewise=%s",
                                         ddcrc_null_response_max, sbool(read_bytewise));
@@ -639,6 +684,21 @@ ddc_write_read_with_retry(
                master_error = err;
                goto bye;
             }
+         }
+
+         // A monitor that is off, in standby, or without a video signal may not
+         // acknowledge the write (-EIO) and then answer the next try, as release
+         // 1.4 relied on.  If retry_write_eio_error is set, retry a failed
+         // write once, but only for a display known to be present, i.e. one
+         // whose x37 answered when its bus was checked.  -EIO from the read is
+         // not retried: some monitors return it for unsupported features.
+         if (retry_write_eio_error && psc == -EIO &&
+             is_write_step_error(cur_excp) && is_known_present(dh->dref)) {
+            write_eio_ctr++;
+            retryable = (write_eio_ctr < write_eio_max);
+            DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
+                  "-EIO on write, write_eio_ctr=%d, retryable=%s",
+                  write_eio_ctr, sbool(retryable));
          }
       }    // psc < 0
       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,

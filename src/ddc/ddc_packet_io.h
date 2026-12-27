@@ -20,6 +20,7 @@
 
 extern bool DDC_Read_Bytewise;
 extern bool simulate_null_msg_means_unsupported;
+extern bool retry_write_eio_error;
 
 typedef enum {
    Write_Read_Flags_None = 0,
