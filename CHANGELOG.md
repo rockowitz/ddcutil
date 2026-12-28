@@ -247,15 +247,17 @@ minor bug fixes for specific situations.
   uninitialized value, which could add a spurious "Source address must be a
   single byte value" error.
 - **getvcp --wo** reported "Ignoring option --wo-only".  The option is ***--wo***.
-- If writing a DDC request fails with errno EIO and the display is known to be 
-  present (it is connected and slave address x37 was responsive), the request is
-  retried once.  On a system with the Nvidia proprietary driver and an Iiyama 
-  PL2209HD that is turned off or has no input signal, it was seen that about 
-  half of all requests failed this way, and an immediate retry succeeded.  
-  (For performance, EIO has not been retried since release 2.0.0.) This change 
-  is currently experimental, because of the performance impact of retries and 
-  also because it is unclear if it useful for drivers other than the proprietary
-  Nvidia driver.  It is enabled by utility option ***--f15***. Issue #676.
+- If writing a DDC request fails with errno EIO, the display is known to be 
+  present (it is connected and slave address x37 was responsive), and the video
+  driver is the Nvidia proprietary driver, the request is retried once.  On a
+  system with the Nvidia proprietary driver and an Iiyama PL2209HD that is
+  turned off or has no input signal, it was seen that about half of all
+  requests failed this way, and an immediate retry succeeded.  (For
+  performance, EIO has not been retried since release 2.0.0.) The retry is
+  limited to the Nvidia proprietary driver, which reports an unacknowledged
+  write as EIO; amdgpu reports it as EREMOTEIO, which is already retried.
+  This change is currently experimental, because of the performance impact of
+  retries.  It is enabled by utility option ***--f15***. Issue #676.
 
 ### Shared Library
 
