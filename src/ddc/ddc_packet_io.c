@@ -561,6 +561,30 @@ static bool is_known_present(Display_Ref * dref) {
 }
 
 
+/** Reports whether the video driver of a display's I2C bus is the Nvidia
+ *  proprietary driver, whose driver name is "nvidia" (nouveau's is "nouveau").
+ *
+ *  @param  dref  display reference
+ *  @return true if the driver is the Nvidia proprietary driver
+ */
+static bool is_nvidia_proprietary_driver(Display_Ref * dref) {
+   bool nvidia = false;
+   if (dref->io_path.io_mode == DDCA_IO_I2C) {
+      g_mutex_lock(&dref->disconnect_mutex);
+      I2C_Bus_Info * businfo = (dref->disconnected) ? NULL : dref->detail;
+      if (businfo) {
+         // businfo->driver is not set under primitive_sysfs
+         char * driver = (businfo->driver) ? g_strdup(businfo->driver)
+                                           : get_driver_for_busno(businfo->busno);
+         nvidia = streq(driver, "nvidia");
+         free(driver);   // safe if NULL
+      }
+      g_mutex_unlock(&dref->disconnect_mutex);
+   }
+   return nvidia;
+}
+
+
 /** Wraps #ddc_write_read() in retry logic.
  *
  *  \param dh                  display handle (for either I2C or ADL device)
@@ -690,10 +714,13 @@ ddc_write_read_with_retry(
          // acknowledge the write (-EIO) and then answer the next try, as release
          // 1.4 relied on.  If retry_write_eio_error is set, retry a failed
          // write once, but only for a display known to be present, i.e. one
-         // whose x37 answered when its bus was checked.  -EIO from the read is
-         // not retried: some monitors return it for unsupported features.
+         // whose x37 answered when its bus was checked, and only with the
+         // Nvidia proprietary driver, which reports a write NAK as -EIO.
+         // -EIO from the read is not retried: some monitors return it for
+         // unsupported features.
          if (retry_write_eio_error && psc == -EIO &&
-             is_write_step_error(cur_excp) && is_known_present(dh->dref)) {
+             is_write_step_error(cur_excp) && is_known_present(dh->dref) &&
+             is_nvidia_proprietary_driver(dh->dref)) {
             write_eio_ctr++;
             retryable = (write_eio_ctr < write_eio_max);
             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
