@@ -87,6 +87,7 @@ typedef struct {
 
 
 static void dw_free_recheck_queue_entry(Recheck_Queue_Entry * entry) {
+   g_atomic_int_set(&entry->dref->recheck_pending, 0);
    free(entry);
 }
 
@@ -157,6 +158,8 @@ bye:
  *  @param dref display reference
  */
 void dw_put_recheck_queue(Display_Ref* dref) {
+   if (!g_atomic_int_compare_and_exchange(&dref->recheck_pending, 0, 1))
+      return;
    bool debug = false;
    DBGTRC_STARTING(debug, DDCA_TRC_CONN, "dref=%s", dref_reprx_t(dref));
    DECORATED_SYSLOG(DDCA_SYSLOG_NOTICE, "Executing. dref=%s", dref_reprx_t(dref));
@@ -174,7 +177,16 @@ void dw_put_recheck_queue(Display_Ref* dref) {
 }
 
 //
-// End of Recheck Queue
+// Caller holds master_dw_mutex to serialize with probes and removals.
+void dw_recheck_retained_displays(Bit_Set_256 retained) {
+   g_mutex_lock(&all_display_refs_mutex);
+   for (guint i = 0; all_display_refs && i < all_display_refs->len; i++) {
+      Display_Ref * ref = g_ptr_array_index(all_display_refs, i);
+      if (dw_needs_initial_recheck(ref) && bs256_contains(retained, DREF_BUSNO(ref)))
+         dw_put_recheck_queue(ref);
+   }
+   g_mutex_unlock(&all_display_refs_mutex);
+}
 
 
 
@@ -474,7 +486,7 @@ gpointer dw_manager_recheck_thread_func(gpointer data) {
          gpointer retval = g_thread_join(done_worker);   // consumes the thread reference
          Recheck_Queue_Entry * rqe = (Recheck_Queue_Entry*) retval;
          DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Joined terminated worker thread %p, retval=%p", done_worker, retval);
-         free(rqe);
+         dw_free_recheck_queue_entry(rqe);
       }
 
       Recheck_Queue_Entry* rqe = g_async_queue_timeout_pop(recheck_queue, pop_interval_micros);
@@ -495,7 +507,7 @@ gpointer dw_manager_recheck_thread_func(gpointer data) {
          gpointer retval = g_thread_join(worker_thread);   // returns eventually
          Recheck_Queue_Entry * rqe = (Recheck_Queue_Entry*) retval;
          DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Joined terminated worker thread %p, retval=%p", worker_thread, retval);
-         free(rqe);
+         dw_free_recheck_queue_entry(rqe);
          g_ptr_array_remove_index(worker_threads, 0);
    }
 

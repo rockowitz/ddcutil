@@ -206,6 +206,7 @@ typedef struct _display_ref {
    DDCA_MCCS_Version_Spec   vcp_version_cmdline;
    _Atomic Dref_Flags      flags;
    bool                     disconnected;
+   gint                     recheck_pending; // Atomic; covers queued and running probes.
    char *                   capabilities_string;   // added 4/2017, private copy
    Parsed_Edid *            pedid;                 // added 4/2017
    Monitor_Model_Key *      mmid;                  // will be set iff pedid

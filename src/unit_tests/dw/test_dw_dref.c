@@ -186,6 +186,36 @@ static void test_initial_recheck(void) {
 }
 
 
+static void test_retained_display_recheck(void) {
+   I2C_Bus_Info * bus = i2c_new_bus_info(105);
+   bus->flags = I2C_BUS_PROBED;
+   bus->edid = make_valid_edid(0x55);
+   all_display_refs = g_ptr_array_new();
+   Display_Ref * ref = dw_add_display_by_businfo(bus);
+   bus->flags |= I2C_BUS_ADDR_X37;
+   ref->flags |= DREF_DDC_COMMUNICATION_CHECKED;
+   Bit_Set_256 retained = {0};
+   init_dw_recheck();
+   dw_recheck_retained_displays(retained);
+   CK(!ref->recheck_pending);
+   retained = bs256_insert(retained, 105);
+   dw_recheck_retained_displays(retained);
+   CK(ref->recheck_pending);
+   dw_clear_recheck_queue();
+   CK(!ref->recheck_pending);
+   dw_recheck_retained_displays(retained);
+   CK(ref->recheck_pending);
+   dw_clear_recheck_queue();
+   ref->flags |= DREF_DDC_COMMUNICATION_WORKING;
+   dw_recheck_retained_displays(retained);
+   CK(!ref->recheck_pending);
+   terminate_dw_recheck();
+   dw_remove_display_by_businfo(bus);
+   g_ptr_array_free(all_display_refs, true);
+   all_display_refs = NULL;
+   i2c_free_bus_info(bus);
+}
+
 static void test_remove_before_recheck(void) {
    I2C_Bus_Info * bus = i2c_new_bus_info(105);
    bus->flags = I2C_BUS_PROBED;
@@ -223,6 +253,7 @@ int main(int argc, char ** argv) {
    setvbuf(stdout, NULL, _IONBF, 0);   // so output survives a crash
 
    test_initial_recheck();
+   test_retained_display_recheck();
    test_remove_before_recheck();
    test_dw_add_display_ref();
    test_dw_add_display_by_businfo_no_edid();

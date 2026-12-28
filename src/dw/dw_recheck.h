@@ -14,6 +14,7 @@
 #include <glib-2.0/glib.h>
 
 #include "base/displays.h"
+#include "util/data_structures.h"
 
 #define RECHECK_DISPLAYS_DATA_MARKER "RDDM"
 typedef struct {
@@ -28,6 +29,7 @@ void     dw_free_recheck_displays_data(Recheck_Displays_Data * rdd);
 // On success the caller must release master_dw_mutex after the probe.
 bool     dw_lock_for_recheck(Display_Ref * dref);
 bool     dw_needs_initial_recheck(Display_Ref * dref);
+void     dw_recheck_retained_displays(Bit_Set_256 retained);
 void     dw_clear_recheck_queue(void);
 void     dw_put_recheck_queue(Display_Ref* dref);
 gpointer dw_recheck_displays_func(gpointer data);
