@@ -1,4 +1,4 @@
-## [3.0.3] 2026-12-25
+## [3.0.3] 2026-12-27
 
 This release contains performance improvements and a large number of relatively
 minor bug fixes for specific situations.
@@ -125,8 +125,7 @@ minor bug fixes for specific situations.
   panels, ignored or busy displays, and buses with DDC disabled are not 
   rechecked.  Issue #678, Pull Request #680.
 - Display rechecks wait while a sleep cycle is in progress, and a display
-  that has been disconnected is no longer probed. 
-  Pull Request #680.
+  that has been disconnected is no longer probed. Pull Request #680.
 - A recheck that fails with a communication error now counts against the 
   retry limit.  Previously such failures were retried without limit.  
   Pull Request #680.
@@ -147,12 +146,12 @@ minor bug fixes for specific situations.
   features with attribute XNC) as "VCP xx XNC x<sh> x<sl>".  Previously the
   tag was "SNC", the same as for simple non-continuous features, which report
   a single value.
-- Capabilities string values that are not separated by spaces, e.g. "010203",
-  are now parsed, as allowed by the Access Bus Specification, Section 7.  Seen
-  on the MSI G27C6 and AOC C24G2.  Previously the commands list and feature 
-  value lists in such a string were reported as invalid.  Single digit values
-  are no longer accepted in the commands list.  Addresses Pull Request #673.
-  Other capabilities string parsing changes:
+- Relax parsing the capabilities string.
+  - Values that are not separated by spaces, e.g. "010203", are now parsed, as 
+    allowed by the Access Bus Specification, Section 7.  Seen on the MSI G27C6
+    and AOC C24G2.  Previously the commands list and feature value lists in such
+    a string were reported as invalid.  Single digit values are no longer 
+    accepted in the commands list.  Addresses Pull Request #673.
   - Spaces may separate a feature code from its value list, e.g. "60 (01 03)".
   - An empty segment, e.g. "model()", is reported and treated as an empty
     value.  Previously parsing stopped and the rest of the string was ignored.
@@ -248,12 +247,15 @@ minor bug fixes for specific situations.
   uninitialized value, which could add a spurious "Source address must be a
   single byte value" error.
 - **getvcp --wo** reported "Ignoring option --wo-only".  The option is ***--wo***.
-- With utility option ***--f15***, if writing a DDC request fails with EIO
-  and the display is known to be present (it is connected and slave address
-  x37 was responsive), the request is retried once.  Seen with the Nvidia 
-  proprietary driver on an Iiyama PL2209HD that is turned off or has no input
-  signal: about half of all requests fail this way, and an immediate retry
-  succeeds.  EIO has not been retried since release 2.0.0.  Issue #676.
+- If writing a DDC request fails with errno EIO and the display is known to be 
+  present (it is connected and slave address x37 was responsive), the request is
+  retried once.  On a system with the Nvidia proprietary driver and an Iiyama 
+  PL2209HD that is turned off or has no input signal, it was seen that about 
+  half of all requests failed this way, and an immediate retry succeeded.  
+  (For performance, EIO has not been retried since release 2.0.0.) This change 
+  is currently experimental, because of the performance impact of retries and 
+  also because it is unclear if it useful for drivers other than the proprietary
+  Nvidia driver.  It is enabled by utility option ***--f15***. Issue #676.
 
 ### Shared Library
 
