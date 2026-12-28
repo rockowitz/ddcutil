@@ -471,16 +471,18 @@ init_experimental_options(Parsed_Cmd* parsed_cmd) {
    if (parsed_cmd->flags2 & CMD_FLAG2_F14)
       debug_flock = true;
 
-   if (parsed_cmd->flags2 & CMD_FLAG2_F16)
-      tag_output = true;
-
-   if (parsed_cmd->flags2 & CMD_FLAG2_F17)
-      force_failure_i2c_open = true;
-
 #ifdef GET_EDID_USING_SYSFS
    if (parsed_cmd->flags2 & CMD_FLAG2_F15)
       verify_sysfs_edid = true;
+#else
+   if (parsed_cmd->flags2 & CMD_FLAG2_F15)
+      retry_write_eio_error = true; // retry a write that fails with -EIO once, for a display known present
 #endif
+
+   if (parsed_cmd->flags2 & CMD_FLAG2_F16)
+      tag_output = true;
+   if (parsed_cmd->flags2 & CMD_FLAG2_F17)
+      force_failure_i2c_open = true;
 
 #ifdef WATCH_DISPLAYS
    if (parsed_cmd->flags2 & CMD_FLAG2_F19)
@@ -514,12 +516,16 @@ init_experimental_options(Parsed_Cmd* parsed_cmd) {
 #endif
    if (parsed_cmd->flags2 & CMD_FLAG2_F35)
       edid_exists_checks_drm_status = false;    // always open device, do not consult DRM connector status first
-   if (parsed_cmd->flags2 & CMD_FLAG2_F38)
-      edid_exists_skips_unmapped_bus = false;   // open the device even when no DRM connector names the bus
 #ifdef WATCH_DISPLAYS
    if (parsed_cmd->flags2 & CMD_FLAG2_F36)
       rescan_on_eacces = false;    // treat affected monitors as disconnected instead of rescanning while EACCES is seen
 #endif
+   if (parsed_cmd->flags2 & CMD_FLAG2_F37)
+      force_no_sysfs_connector_directories = true; // sysfs_connector_directories_exist() returns false
+   if (parsed_cmd->flags2 & CMD_FLAG2_F38)
+      edid_exists_skips_unmapped_bus = false;   // open the device even when no DRM connector names the bus
+   if (parsed_cmd->flags2 & CMD_FLAG2_F39)
+      drm_connector_lookup_compare = true;         // run both connector lookups, log any disagreement
 
 #ifdef MAINTAINED_CONNECTOR_ARRAY
    // The removal variants and the hotplug refresh, all belonging to the
@@ -531,12 +537,6 @@ init_experimental_options(Parsed_Cmd* parsed_cmd) {
    if (parsed_cmd->flags2 & CMD_FLAG2_F40)
       refresh_connectors_on_hotplug = false;
 #endif
-   if (parsed_cmd->flags2 & CMD_FLAG2_F39)
-      drm_connector_lookup_compare = true;         // run both connector lookups, log any disagreement
-   if (parsed_cmd->flags2 & CMD_FLAG2_F37)
-      force_no_sysfs_connector_directories = true; // sysfs_connector_directories_exist() returns false
-   if (parsed_cmd->flags2 & CMD_FLAG2_F15)
-      retry_write_eio_error = true; // retry a write that fails with -EIO once, for a display known present
 
    if (parsed_cmd->flags2 & CMD_FLAG2_I2_SET)
         multi_part_null_adjustment_millis = parsed_cmd->i2;
