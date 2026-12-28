@@ -248,6 +248,12 @@ minor bug fixes for specific situations.
   uninitialized value, which could add a spurious "Source address must be a
   single byte value" error.
 - **getvcp --wo** reported "Ignoring option --wo-only".  The option is ***--wo***.
+- With utility option ***--f15***, if writing a DDC request fails with EIO
+  and the display is known to be present (it is connected and slave address
+  x37 was responsive), the request is retried once.  Seen with the Nvidia 
+  proprietary driver on an Iiyama PL2209HD that is turned off or has no input
+  signal: about half of all requests fail this way, and an immediate retry
+  succeeds.  EIO has not been retried since release 2.0.0.  Issue #676.
 
 ### Shared Library
 
