@@ -129,6 +129,60 @@ static void test_reset(void) {
    CK(unlock_display_by_dpath(i2c_path(7)) == NULL);
 }
 
+// Another thread holds a display lock for hold_millisec, then releases it.
+typedef struct {
+   DDCA_IO_Path path;
+   int          hold_millisec;
+   gint         locked;          // set once the lock is held
+   bool         lock_ok;         // checked by the main thread, since CK()
+   bool         unlock_ok;       // is not thread safe
+} Holder_Data;
+
+static gpointer hold_lock_func(gpointer data) {
+   Holder_Data * hd = data;
+   hd->lock_ok = (lock_display_by_dpath(hd->path, DDISP_WAIT) == NULL);
+   g_atomic_int_set(&hd->locked, 1);
+   g_usleep(hd->hold_millisec * 1000);
+   hd->unlock_ok = (unlock_display_by_dpath(hd->path) == NULL);
+   return NULL;
+}
+
+static void wait_until_held(Holder_Data * hd) {
+   while (!g_atomic_int_get(&hd->locked))
+      g_usleep(1000);
+}
+
+// Without DDISP_WAIT, a lock held by another thread is tried again after the
+// wait interval: one released during the wait is acquired, one still held
+// after the max wait time fails with DDCRC_LOCKED.
+static void test_lock_contended(void) {
+   Holder_Data hd = {.path = i2c_path(8), .hold_millisec = 50, .locked = 0};
+   GThread * holder = g_thread_new("holder", hold_lock_func, &hd);
+   wait_until_held(&hd);
+   mute();
+   Error_Info * err = lock_display_by_dpath(hd.path, DDISP_NONE);
+   unmute();
+   CK(err == NULL);              // released during the wait, taken on the retry
+   if (err)
+      errinfo_free(err);
+   else
+      CK(unlock_display_by_dpath(hd.path) == NULL);
+   g_thread_join(holder);
+   CK(hd.lock_ok && hd.unlock_ok);
+
+   Holder_Data hd2 = {.path = i2c_path(9), .hold_millisec = 1000, .locked = 0};
+   holder = g_thread_new("holder", hold_lock_func, &hd2);
+   wait_until_held(&hd2);
+   mute();
+   err = lock_display_by_dpath(hd2.path, DDISP_NONE);
+   unmute();
+   CK(err != NULL);
+   CK_INT(ERRINFO_STATUS(err), DDCRC_LOCKED);
+   errinfo_free(err);
+   g_thread_join(holder);
+   CK(hd2.lock_ok && hd2.unlock_ok);
+}
+
 int main(int argc, char ** argv) {
    setvbuf(stdout, NULL, _IONBF, 0);   // so output survives a crash
 
@@ -140,6 +194,7 @@ int main(int argc, char ** argv) {
    test_lock_unlock();
    test_unlock_all();
    test_reset();
+   test_lock_contended();
 
    printf("\n%s: %d checks, %d passed, %d failed\n",
           (failed == 0) ? "PASS" : "FAIL", total, total - failed, failed);

@@ -212,14 +212,22 @@ lock_display(
       int total_wait_millisec = 0;
       int tryctr = 0;
 
-      while (!locked && total_wait_millisec < lock_max_wait_millisec) {
+      // Each sleep is followed by another try, so the wait time is never
+      // spent without a final try at its end.
+      bool give_up = false;
+      while (!locked && !give_up) {
          tryctr++;
          locked = g_mutex_trylock(&dlr->display_mutex);
          if (!locked) {
-            DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "g_mutex_trylock() failed, dref=%s", 
+            DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "g_mutex_trylock() failed, dref=%s",
                   dpath_short_name_t(&dlr->io_path));
-            SLEEP_MILLIS_WITH_STATS(lock_wait_interval_millisec);
-            total_wait_millisec += lock_wait_interval_millisec;
+            if (total_wait_millisec + lock_wait_interval_millisec > lock_max_wait_millisec) {
+               give_up = true;
+            }
+            else {
+               SLEEP_MILLIS_WITH_STATS(lock_wait_interval_millisec);
+               total_wait_millisec += lock_wait_interval_millisec;
+            }
          }
       }
 
