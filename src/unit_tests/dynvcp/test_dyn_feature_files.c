@@ -10,7 +10,9 @@
  *  dfr_load_by_mmk() checks global enable_dynamic_features. When it is
  *  false, no file is looked for and DDCRC_INVALID_OPERATION is returned.
  *  On any error a dummy #Dynamic_Features_Rec (DFR_FLAGS_NOT_FOUND) is
- *  returned, which dfr_check_by_dref() caches on the dref.
+ *  returned, which dfr_check_by_dref() caches on the dref.  When user
+ *  defined features are disabled, dfr_check_by_dref() reports no error and
+ *  does not mark the dref checked, so enabling them later loads the file.
  *
  *  main() below points $XDG_DATA_HOME and $XDG_DATA_DIRS at a freshly
  *  created, empty temporary directory before running any test (the same
@@ -142,23 +144,33 @@ static void test_dfr_check_by_dref_disabled(void) {
    dref->pedid = make_valid_edid(0x11);
 
    Error_Info * errs = dfr_check_by_dref(dref);
-   // no feature file is looked for, DDCRC_INVALID_OPERATION is reported,
-   // and a dummy dfr is cached on the dref so the check is not repeated
-   CK(errs != NULL);
-   if (errs) {
-      CK_INT(errs->status_code, DDCRC_INVALID_OPERATION);
-      errinfo_free(errs);
-   }
+   // no feature file is looked for and no error is reported.  A dummy dfr
+   // is cached on the dref, but the dref is not marked checked.
+   CK(errs == NULL);
+   errinfo_free(errs);
    CK(dref->dfr != NULL);
    if (dref->dfr)
       CK(dref->dfr->flags & DFR_FLAGS_NOT_FOUND);
-   CK(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED);
+   CK(!(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED));
 
-   // a second call must be a no-op (already checked): no error, dfr unchanged
+   // a second call while disabled: no error, dfr unchanged
    Dynamic_Features_Rec * dfr_before = dref->dfr;
    Error_Info * errs2 = dfr_check_by_dref(dref);
    CK(errs2 == NULL);
+   errinfo_free(errs2);
    CK(dref->dfr == dfr_before);
+
+   // once enabled, the file is looked for.  None exists under the sandboxed
+   // XDG dirs, so DDCRC_NOT_FOUND, and now the dref is marked checked.
+   enable_dynamic_features = true;
+   Error_Info * errs3 = dfr_check_by_dref(dref);
+   CK(errs3 != NULL);
+   if (errs3) {
+      CK_INT(errs3->status_code, DDCRC_NOT_FOUND);
+      errinfo_free(errs3);
+   }
+   CK(dref->dfr != NULL);
+   CK(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED);
 
    enable_dynamic_features = saved;
 }

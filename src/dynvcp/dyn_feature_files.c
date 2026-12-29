@@ -312,7 +312,8 @@ dfr_load_by_edid(
  *
  *  @param  dref  display reference
  *  @return #Error_Info struct describing errors loading the file,
- *          NULL if no errors or the check was already performed
+ *          NULL if no errors, user defined features are disabled,
+ *          or the check was already performed
  *
  *  @remark
  *  The #Dynamic_Features_Rec is saved in dref->dfr and flag
@@ -321,7 +322,9 @@ dfr_load_by_edid(
  *  with flag DFR_FLAGS_NOT_FOUND set.  See #dfr_load_by_mmk().
  *  @remark
  *  If global variable enable_dynamic_features is false, no file is looked
- *  for, and the returned #Error_Info has status code DDCRC_INVALID_OPERATION.
+ *  for.  dref->dfr is set to a dummy record if not already set, for callers
+ *  that require one, but DREF_DYNAMIC_FEATURES_CHECKED is not set, so the
+ *  file is looked for once user defined features are enabled.
  *  @remark
  *  Caller is responsible for freeing the returned #Error_Info.
  */
@@ -332,14 +335,27 @@ dfr_check_by_dref(
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "dref=%s, enable_dynamic_features=%s",
                  dref_repr_t(dref), sbool(enable_dynamic_features));
-   ASSERT_IFF(dref->flags&DREF_DYNAMIC_FEATURES_CHECKED, dref->dfr);
+   // dref->dfr can be set without the flag: a dummy record cached while
+   // user defined features were disabled
+   assert( !(dref->flags&DREF_DYNAMIC_FEATURES_CHECKED) || dref->dfr);
 
    Error_Info * errs = NULL;
    if ( !(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED) ) {
       DBGTRC_NOPREFIX(debug, TRACE_GROUP, "DREF_DYNAMIC_FEATURES_CHECKED not yet set");
       Monitor_Model_Key mmk = mmk_value_from_edid(dref->pedid);
-      errs = dfr_load_by_mmk(mmk, &dref->dfr);  // will be a dummy record if errors
-      dref->flags |= DREF_DYNAMIC_FEATURES_CHECKED;
+      if (enable_dynamic_features) {
+         if (dref->dfr) {    // dummy record cached while disabled
+            dfr_free(dref->dfr);
+            dref->dfr = NULL;
+         }
+         errs = dfr_load_by_mmk(mmk, &dref->dfr);  // will be a dummy record if errors
+         dref->flags |= DREF_DYNAMIC_FEATURES_CHECKED;
+      }
+      else if (!dref->dfr) {
+         // DDCRC_INVALID_OPERATION, with a dummy record
+         Error_Info * disabled_err = dfr_load_by_mmk(mmk, &dref->dfr);
+         errinfo_free(disabled_err);
+      }
    }
 
    DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "dref->drf=%p", dref->dfr);

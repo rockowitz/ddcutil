@@ -9,9 +9,9 @@
  *  string, feature x72 gamma special-case formatting) without crashing.
  *
  *  For a non-NULL dref, dyn_report_cap_features() calls dfr_check_by_dref()
- *  whether or not user defined features are enabled. dfr_load_by_mmk()
- *  checks global enable_dynamic_features, and either way caches a dummy
- *  #Dynamic_Features_Rec (DFR_FLAGS_NOT_FOUND) on the dref.
+ *  whether or not user defined features are enabled.  Either way a dummy
+ *  #Dynamic_Features_Rec (DFR_FLAGS_NOT_FOUND) is cached on the dref, but
+ *  only when they are enabled is the dref marked checked.
  *
  *  Every capabilities string used here includes a valid mccs_ver()
  *  segment, so pcaps->parsed_mccs_version is never
@@ -137,11 +137,13 @@ static void test_with_dref_udf_disabled(void) {
 
    QUIETLY( dyn_report_parsed_capabilities(pcaps, NULL, dref, 0) );
    CK(true);
-   // no feature file is looked for, but a dummy record is still cached
+   // no feature file is looked for, but a dummy record is still cached.
+   // The dref is not marked checked, so enabling user defined features
+   // later loads the file.
    CK(dref->dfr != NULL);
    if (dref->dfr)
       CK(dref->dfr->flags & DFR_FLAGS_NOT_FOUND);
-   CK(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED);
+   CK(!(dref->flags & DREF_DYNAMIC_FEATURES_CHECKED));
 
    free_parsed_capabilities(pcaps);
    enable_dynamic_features = saved;
