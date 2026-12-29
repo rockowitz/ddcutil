@@ -48,7 +48,7 @@ void dbgrpt_connector_bus_numbers(Connector_Bus_Numbers * cbn, int depth) {
    rpt_structure_loc("Connector_Bus_Numbers", cbn, depth);
    int d1 = depth+1;
    rpt_vstring(d1, "i2c_busno:    %d", cbn->i2c_busno);
-   rpt_vstring(d1, "base_busno:   %d", cbn->ddc_i2c_dev_i2c_busno);
+   rpt_vstring(d1, "ddc_i2c_busno: %d", cbn->ddc_i2c_dev_i2c_busno);
    rpt_vstring(d1, "connector_id: %d", cbn->connector_id);
    rpt_vstring(d1, "name:         %s", cbn->name);
 }
@@ -1433,8 +1433,10 @@ void possibly_write_detect_to_status_by_connector_path(const char * connector_pa
     if (enable_write_detect_to_status) {
        char * driver = find_bound_driver(connector_path, d);
        if (driver) {
-          possibly_write_detect_to_status(driver, connector_path);
-         free(driver);
+          char * connector = g_path_get_basename(connector_path);   // e.g. card0-DP-1
+          possibly_write_detect_to_status(driver, connector);
+          g_free(connector);
+          free(driver);
        }
     }
 }
