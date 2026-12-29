@@ -525,7 +525,7 @@ void report_parsed_edid_base(
                   strcat(explbuf, " (HDMI-a)");
                   break;
                case 0x03:
-                  strcat(explbuf, " (HDMI-b");
+                  strcat(explbuf, " (HDMI-b)");
                   break;
                case 0x04:
                   strcat(explbuf, " (MDDI)");
@@ -560,7 +560,7 @@ void report_parsed_edid_base(
                   strcat(explbuf, "16");
                   break;
                case 0x07:
-                  strcat(explbuf, " (x07 reserved)");
+                  strcat(explbuf, "x07 reserved");
                }
             }
          }
@@ -617,7 +617,8 @@ void report_parsed_edid_base(
                rpt_vstring(d2, "Invalid analog display type: 0x%02x", display_type);
             }
          }
-         rpt_vstring(d2, "Standard sRGB color space: %s", (display_type & 0x02) ? "True" : "False");
+         rpt_vstring(d2, "Standard sRGB color space: %s",
+                         (edid->supported_features & 0x04) ? "True" : "False");   // byte 0x18 bit 2
          // end supported_features interpretation
 
          rpt_vstring(d1,"White x,y:        %.3f, %.3f",  edid->wx/1024.0, edid->wy/1024.0);
