@@ -307,6 +307,8 @@ The released library file is libddcutil.so.5.6.3.
   particular, the ddcutil configuration file is not processed.  Issue #662.
 - Assertion failure in **ddca_get_display_ref()** when passed a display 
   identifier created by **ddca_create_edid_display_identifier()**.
+- Segmentation fault after a display status callback that left one display
+  open.  If the callback left more than one display open, some were not closed.
 
 ### Building
 
