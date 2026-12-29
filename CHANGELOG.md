@@ -351,6 +351,10 @@ The released library file is libddcutil.so.5.6.3.
   because a required pointer argument was NULL, later API calls on the same
   thread were omitted from the profile until that function was called again,
   and that call was charged the elapsed time.
+- When **ddca_init2()** was called with option DDCA_INIT_OPTIONS_DISABLE_CONFIG_FILE
+  and no libopts string, the syslog level argument was overridden by
+  DDCA_SYSLOG_NEVER, so only messages written during initialization reached
+  the system log.
 
 ### Building
 
