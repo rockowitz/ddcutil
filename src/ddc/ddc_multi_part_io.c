@@ -420,6 +420,8 @@ multi_part_write_with_retry(
       }
    }
 
+   try_data_record_tries(dh, MULTI_PART_WRITE_OP, rc, tryctr);
+
    DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, ddc_excp, "");
    return ddc_excp;
 }
@@ -429,6 +431,8 @@ static inline void init_ddc_multi_part_io_func_name_table() {
 #define ADD_FUNC(_NAME) rtti_func_name_table_add(_NAME, #_NAME);
    ADD_FUNC(try_multi_part_read);
    ADD_FUNC(multi_part_read_with_retry);
+   ADD_FUNC(try_multi_part_write);
+   ADD_FUNC(multi_part_write_with_retry);
 #undef ADD_FUNC
 }
 
