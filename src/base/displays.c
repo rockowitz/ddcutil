@@ -198,7 +198,7 @@ Display_Identifier* create_mfg_model_sn_display_identifier(
    if (mfg_id)
       strcpy(pIdent->mfg_id, mfg_id);
    else
-      pIdent->model_name[0] = '\0';
+      pIdent->mfg_id[0] = '\0';
    if (model_name)
       strcpy(pIdent->model_name, model_name);
    else
@@ -932,7 +932,6 @@ Display_Ref * copy_display_ref(Display_Ref * dref) {
       DDCA_IO_Path iopath = dref->io_path;
       copy = create_base_display_ref(iopath);
       copy->usb_bus = dref->usb_bus;
-      copy->dref_id = next_dref_id(copy);
       copy->usb_device = dref->usb_device;
       copy->usb_hiddev_name = g_strdup(dref->usb_hiddev_name);
       copy->vcp_version_xdf = dref->vcp_version_xdf;
@@ -1049,7 +1048,7 @@ DDCA_Status dref_lock(Display_Ref * dref) {
       DECORATED_SYSLOG(DDCA_SYSLOG_DEBUG, "dref %s, lock succeeded with no wait", dref_reprx_t(dref));
    else if (total_elapsed_millisec < max_wait_millisec)
       DECORATED_SYSLOG(DDCA_SYSLOG_DEBUG, "dref %s, lock succeeded after %d milliseconds, %d g_mutex_trylock() calls",
-              dref_reprx_t(dref), max_wait_millisec, trylock_ctr);
+              dref_reprx_t(dref), total_elapsed_millisec, trylock_ctr);
    else
       DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "dref %s, max lock wait time exceeded, %d milliseconds, %d g_mutex_trylock() calls",
             dref_reprx_t(dref), max_wait_millisec, trylock_ctr);
@@ -1573,9 +1572,8 @@ void dbgrpt_display_handle(Display_Handle * dh, const char * msg, int depth) {
  * The value is calculated when the Display_Handle is created.
  */
 char * dh_repr(Display_Handle * dh) {
-   if (!dh)
-      return "Display_Handle[NULL]";
-   return dh->repr;
+   char * result = (dh) ? dh->repr : "Display_Handle[NULL]";
+   return result;
 }
 
 
@@ -1589,9 +1587,8 @@ char * dh_repr(Display_Handle * dh) {
  * The value is calculated when the Display_Handle is created.
  */
 char * dh_repr_p(Display_Handle * dh) {
-   if (!dh)
-      return "Display_Handle[NULL]";
-   return dh->repr_p;
+   char * result = (dh) ? dh->repr_p : "Display_Handle[NULL]";
+   return result;
 }
 
 /** Frees a #Display_Handle struct.
@@ -1776,6 +1773,9 @@ bool ignore_mmk(Monitor_Model_Key * p_mmk) {
       else
          mmk_free(p_mmk);
       result = true;
+   }
+   else {
+      mmk_free(p_mmk);
    }
 
    DBGF(debug, "Done. mmk=%s, missing=%s, returning: %s", repr,
