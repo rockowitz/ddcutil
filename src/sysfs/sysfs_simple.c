@@ -855,8 +855,8 @@ char * get_driver_for_adapter(char * adapter_path, int depth) {
 #ifdef ISSUE_641
 char * sysfs_find_adapter(char * path, bool* resolvable ) {
 #else
-   char * sysfs_find_adapter(char * path) {
-#endif  
+char * sysfs_find_adapter(char * path) {
+#endif
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "path=%s", path);
    assert(path);

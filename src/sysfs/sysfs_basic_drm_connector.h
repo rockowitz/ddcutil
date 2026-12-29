@@ -19,14 +19,14 @@
 
 /** What a connector contributes to an #I2C_Bus_Info, and nothing else.
  *
- *  Three of the five fields are the answer -- connector_name and connector_id
- *  are copied into the bus record, and which of the remaining two matched
- *  decides drm_connector_found_by.  The other two are the keys the match is
- *  made on: i2c_busno where the driver publishes the bus/connector mapping,
- *  the EDID where it does not.
+ *  Two of the fields are the answer -- connector_name and connector_id are
+ *  copied into the bus record.  The others are the keys the match is made on,
+ *  and which of them matched decides drm_connector_found_by: i2c_busno or
+ *  ddc_i2c_dev_i2c_busno where the driver publishes the bus/connector
+ *  mapping, the EDID where it does not.
  *
- *  #Sys_Drm_Connector carries ten further fields -- connector_path, name,
- *  ddc_dir_path, is_aux_channel, base_busno, base_name, base_dev, enabled,
+ *  #Sys_Drm_Connector carries nine further fields -- connector_path, name,
+ *  ddc_dir_path, is_aux_channel, base_name, base_dev, enabled,
  *  status, i2c_busno_from_driver -- which nothing on this path reads.  Reading
  *  them costs sysfs attributes per connector, so a scan that skips them is
  *  cheaper than one that does not, and a record that omits them cannot be
@@ -36,7 +36,7 @@ typedef struct {
    char *  connector_name;    // e.g. card1-DP-1, copied to businfo->drm_connector_name
    int     connector_id;      // copied to businfo->drm_connector_id, -1 if not published
    int     i2c_busno;         // match key, -1 if the driver does not publish it
-   int     base_busno;
+   int     ddc_i2c_dev_i2c_busno;  // match key, bus named by ddc/i2c-dev, -1 if none
    Byte *  edid_bytes;        // match key, NULL if no display is attached
    gsize   edid_size;
 } Sys_Basic_Drm_Connector;

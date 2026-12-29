@@ -73,7 +73,7 @@ static Sys_Basic_Drm_Connector * one_basic_drm_connector0(
    cur->connector_name = g_strdup(fn);
    cur->connector_id   = -1;
    cur->i2c_busno      = -1;   // 0 is a valid bus number
-   cur->base_busno     = -1;
+   cur->ddc_i2c_dev_i2c_busno = -1;
 
    RPT_ATTR_INT(d0, &cur->connector_id, dirname, fn, "connector_id");
 
@@ -96,7 +96,7 @@ static Sys_Basic_Drm_Connector * one_basic_drm_connector0(
    Connector_Bus_Numbers * cbn = calloc(1, sizeof(Connector_Bus_Numbers));
    get_connector_bus_numbers(dirname, fn, cbn);
    cur->i2c_busno = cbn->i2c_busno;
-   cur->base_busno = cbn->ddc_i2c_dev_i2c_busno;
+   cur->ddc_i2c_dev_i2c_busno = cbn->ddc_i2c_dev_i2c_busno;
    if (cur->connector_id < 0)
       cur->connector_id = cbn->connector_id;
    free_connector_bus_numbers(cbn);
@@ -163,7 +163,7 @@ Sys_Basic_Drm_Connector * find_basic_drm_connector_by_busno(
    if (connectors && busno >= 0) {
       for (int ndx = 0; ndx < connectors->len; ndx++) {
          Sys_Basic_Drm_Connector * cur = g_ptr_array_index(connectors, ndx);
-         if (cur->i2c_busno == busno || cur->base_busno == busno) {
+         if (cur->i2c_busno == busno || cur->ddc_i2c_dev_i2c_busno == busno) {
             result = cur;
             break;
          }
@@ -212,7 +212,7 @@ void dbgrpt_basic_drm_connector(Sys_Basic_Drm_Connector * connector, int depth) 
    rpt_vstring(depth+1, "connector_name:  %s", connector->connector_name);
    rpt_vstring(depth+1, "connector_id:    %d", connector->connector_id);
    rpt_vstring(depth+1, "i2c_busno:       %d", connector->i2c_busno);
-   rpt_vstring(depth+1, "base_busno:      %d", connector->base_busno);
+   rpt_vstring(depth+1, "base_busno:      %d", connector->ddc_i2c_dev_i2c_busno);
    // Reported as bytes rather than as a parsed summary: the summary helpers
    // live in the i2c layer, which sysfs must not depend on.
    if (connector->edid_bytes)

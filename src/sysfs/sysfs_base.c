@@ -282,7 +282,7 @@ Sysfs_Connector_Names get_sysfs_drm_connector_names() {
    dir_filtered_ordered_foreach(
                  dname,
                  is_card_connector_dir,   // filter function
-                 NULL,                    // ordering func, defaults to case insensitive
+                 NULL,                    // ordering function, defaults to indirect_strcmp()
                  get_sysfs_drm_add_one_connector_name,
                  &connector_names,      // accumulator
                  0);
@@ -983,7 +983,6 @@ void init_i2c_sysfs_base() {
 
    RTTI_ADD_FUNC(is_sysfs_reliable_for_connector);
    RTTI_ADD_FUNC(is_sysfs_reliable_for_driver);
-   RTTI_ADD_FUNC(is_sysfs_reliable_for_busno);
    RTTI_ADD_FUNC(is_sysfs_reliable);
 
    RTTI_ADD_FUNC(sysfs_connector_directories_exist);
