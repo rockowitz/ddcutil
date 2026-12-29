@@ -559,20 +559,38 @@ void dw_get_display_watch_settings(DDCA_DW_Settings * settings) {
 
 /** Updates Display Watch tuning parameters
  *
+ *  The intervals must be nonzero: a 0 poll or retry interval would reach
+ *  dw_split_sleep(), which asserts a positive time.  The initial stabilization
+ *  delay may be 0, meaning no delay.  If any interval is 0, no setting is
+ *  changed.
+ *
  *  @param settings  #DDCA_DW_Settings struct containing the parameters
+ *  @retval DDCRC_OK
+ *  @retval DDCRC_ARG  an interval is 0
  */
 DDCA_Status dw_set_display_watch_settings(DDCA_DW_Settings * settings) {
    assert(settings);
-   // udev_watch_loop_millisec   =     settings->udev_watch_udev_interval_millisec;
-   poll_watch_loop_millisec   =     settings->poll_watch_interval_millisec;
-   xevent_watch_loop_millisec =     settings->xevent_watch_interval_millisec;
+   DDCA_Status ddcrc = DDCRC_OK;
 
-   initial_stabilization_millisec = settings->initial_stabilization_millisec;
-   stabilization_poll_millisec =    settings->stabilization_poll_millisec;
+   if (settings->poll_watch_interval_millisec   == 0 ||
+       settings->xevent_watch_interval_millisec == 0 ||
+       settings->stabilization_poll_millisec    == 0 ||
+       settings->watch_retry_interval_millisec  == 0)
+   {
+      ddcrc = DDCRC_ARG;
+   }
+   else {
+      // udev_watch_loop_millisec   =     settings->udev_watch_udev_interval_millisec;
+      poll_watch_loop_millisec   =     settings->poll_watch_interval_millisec;
+      xevent_watch_loop_millisec =     settings->xevent_watch_interval_millisec;
 
-   retry_thread_sleep_factor_millisec = settings->watch_retry_interval_millisec;
+      initial_stabilization_millisec = settings->initial_stabilization_millisec;
+      stabilization_poll_millisec =    settings->stabilization_poll_millisec;
 
-   return DDCRC_OK;
+      retry_thread_sleep_factor_millisec = settings->watch_retry_interval_millisec;
+   }
+
+   return ddcrc;
 }
 
 
