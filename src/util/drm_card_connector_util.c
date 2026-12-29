@@ -144,8 +144,35 @@ bool card_connector_subdirs_exist(const char * adapter_dir) {
 }
 
 
+/** Checks whether a video adapter device is a PCI 3D controller, i.e. its
+ *  PCI class is 0x0302.
+ *
+ *  A 3D controller has no display outputs of its own. The common case is the
+ *  discrete GPU of a hybrid graphics laptop that is used only for render
+ *  offload, with every panel and external port wired to the integrated GPU.
+ *
+ *  @param  adapter_dir  /sys directory name of the video adapter device
+ *  @return true if the adapter's class attribute begins with 0x0302
+ */
+static bool is_3d_controller(const char * adapter_dir) {
+   bool debug = false;
+   char * class = NULL;
+   bool result = RPT_ATTR_TEXT(-1, &class, adapter_dir, "class") &&
+                 str_starts_with(class, "0x0302");
+   DBGF(debug, "adapter_dir=%s, class=%s, returning %s", adapter_dir, class, sbool(result));
+   free(class);
+   return result;
+}
+
+
 /** Check that all devices in a list of video adapter devices have drivers that implement
  *  drm by looking for card_connector_dirs in each adapter's drm directory.
+ *
+ *  A 3D controller (PCI class 0x0302) without card connector directories is
+ *  ignored, provided that some other adapter in the list does have them.  Such
+ *  an adapter drives no displays, so its lack of connectors says nothing about
+ *  whether its driver implements drm.  For example, the Nvidia proprietary
+ *  driver creates drm/cardN for a render offload only GPU, but no connectors.
  *
  *  @param  adapter_devices array of /sys directory names for video adapter devices
  *  @return true if all adapter video drivers implement drm
@@ -158,16 +185,28 @@ bool check_video_adapters_list_implements_drm(GPtrArray * adapter_devices) {
       t0 = cur_realtime_nanosec();
    DBGF(debug, "adapter_devices->len=%d at %p", adapter_devices->len, adapter_devices);
    bool result = true;
+   int  adapters_with_connectors = 0;
+   int  ignored_adapters = 0;
    for (int ndx = 0; ndx < adapter_devices->len; ndx++) {
       // char * subdir_name = NULL;
       char * adapter_dir = g_ptr_array_index(adapter_devices, ndx);
       bool has_card_subdir = card_connector_subdirs_exist(adapter_dir);
       // DBGF(debug, "Examined.  has_card_subdir = %s", sbool(has_card_subdir));
-      if (!has_card_subdir) {
+      if (has_card_subdir) {
+         adapters_with_connectors++;
+      }
+      else if (is_3d_controller(adapter_dir)) {
+         DBGF(debug, "Ignoring 3D controller without connectors: %s", adapter_dir);
+         ignored_adapters++;
+      }
+      else {
          result = false;
          break;
       }
    }
+   // Adapters were ignored, but no adapter has connectors
+   if (result && ignored_adapters > 0 && adapters_with_connectors == 0)
+      result = false;
    if (debug) {
      t1 = cur_realtime_nanosec();
      DBG("elapsed: %"PRIu64" microsec",  NANOS2MICROS(t1-t0));
