@@ -342,6 +342,18 @@ STATIC void dw_invoke_process_screen_change_event(
 }
 
 
+/** Reports whether display detection, which fills all_i2c_buses, is
+ *  complete.  all_display_refs is set only when ddc_detect_all_displays()
+ *  has finished, and is reset to NULL when detected displays are discarded.
+ *  all_i2c_buses itself is never NULL, so cannot be tested.
+ */
+static bool displays_detected() {
+   g_mutex_lock(&all_display_refs_mutex);
+   bool detected = (all_display_refs != NULL);
+   g_mutex_unlock(&all_display_refs_mutex);
+   return detected;
+}
+
 
 /** Function that executes in the display watch thread.
  *
@@ -377,8 +389,8 @@ gpointer dw_watch_display_connections(gpointer data) {
    }
 
    // may need to wait on startup
-   while (!all_i2c_buses) {
-      DUAL_MSGN(debug, DDCA_SYSLOG_NOTICE, "Waiting 500 ms for all_i2c_buses");
+   while (!displays_detected()) {
+      DUAL_MSGN(debug, DDCA_SYSLOG_NOTICE, "Waiting 500 ms for display detection");
       SLEEP_MILLIS_WITH_STATS(500);
    }
 
