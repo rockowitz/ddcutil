@@ -864,7 +864,7 @@ int user_busno_for_drm_connector(const char * drm_connector_name) {
       }
    }
 
-   DBGTRC_RET_DDCRC(debug, DDCA_TRC_NONE, result, "");
+   DBGTRC_DONE(debug, DDCA_TRC_NONE, "Returning busno %d", result);
    return result;
 }
 
