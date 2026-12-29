@@ -118,6 +118,7 @@ Parsed_Cmd *  new_parsed_cmd() {
    parsed_cmd->ddc_check_async_min = -1;
    parsed_cmd->i1 = -1;               // if set, values are >= 0
    parsed_cmd->max_setvcp_and_verify_tries = DEFAULT_MAX_SETVCP_VERIFY_TRIES;
+   parsed_cmd->syslog_level = DDCA_SYSLOG_NOT_SET;   // 0 is DDCA_SYSLOG_NEVER
 #ifdef OLD
    parsed_cmd->flags |= CMD_FLAG_NODETECT;
 #endif
