@@ -92,7 +92,6 @@ read_i2cN_device_node(
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "device_path=%s", device_path);
    int d0 = (depth < 0 && IS_DBGTRC(debug, TRACE_GROUP)) ? 2 : depth;
-   assert(device_path);
 
    char * i2c_N = g_path_get_basename(device_path);
    RPT_ATTR_TEXT( d0, &info->device_name,    device_path, "name");
@@ -206,33 +205,31 @@ read_drm_nondp_card_connector_node(
    if (debug && d1 < 0)
       d1 = 2;
    I2C_Sys_Info * info = accumulator;
+   char * skip_reason = "";
 
    if (info->connector) {  // already handled by read_drm_dp_card_connector_node()
-      DBGTRC_DONE(debug, TRACE_GROUP, "Connector already found, skipping");
-      return;
+      skip_reason = "Connector already found, skipping";
+   }
+   else if (RPT_ATTR_SINGLE_SUBDIR(depth, NULL, str_starts_with, "drm_dp_aux", dirname, connector)) {
+      skip_reason = "Is display port connector, skipping";
+   }
+   else {
+      char i2cN[20];
+      g_snprintf(i2cN, 20, "i2c-%d", info->busno);
+      bool found_i2c = RPT_ATTR_SINGLE_SUBDIR(depth, NULL, streq, i2cN, dirname, connector, "ddc/i2c-dev");
+      if (found_i2c) {
+         info->connector = g_strdup(connector);
+         possibly_write_detect_to_status_by_connector_name(connector);
+         RPT_ATTR_TEXT(d1, NULL, dirname, connector, "ddc", "name");
+         RPT_ATTR_TEXT(d1, NULL, dirname, connector, "ddc/i2c-dev", i2cN, "dev");
+         RPT_ATTR_TEXT(d1, NULL, dirname, connector, "ddc/i2c-dev", i2cN, "name");
+         RPT_ATTR_EDID(d1, NULL, dirname, connector, "edid");
+         RPT_ATTR_TEXT(d1, NULL, dirname, connector, "enabled");
+         RPT_ATTR_TEXT(d1, NULL, dirname, connector, "status");
+      }
    }
 
-   bool is_dp = RPT_ATTR_SINGLE_SUBDIR(depth, NULL, str_starts_with, "drm_dp_aux", dirname, connector);
-   if (is_dp) {
-      DBGTRC_DONE(debug, TRACE_GROUP, "Is display port connector, skipping");
-      return;
-   }
-
-   char i2cN[20];
-   g_snprintf(i2cN, 20, "i2c-%d", info->busno);
-   bool found_i2c = RPT_ATTR_SINGLE_SUBDIR(depth, NULL, streq, i2cN, dirname, connector, "ddc/i2c-dev");
-   if (found_i2c) {
-      info->connector = g_strdup(connector);
-      possibly_write_detect_to_status_by_connector_name(connector);
-      RPT_ATTR_TEXT(d1, NULL, dirname, connector, "ddc", "name");
-      RPT_ATTR_TEXT(d1, NULL, dirname, connector, "ddc/i2c-dev", i2cN, "dev");
-      RPT_ATTR_TEXT(d1, NULL, dirname, connector, "ddc/i2c-dev", i2cN, "name");
-      RPT_ATTR_EDID(d1, NULL, dirname, connector, "edid");
-      RPT_ATTR_TEXT(d1, NULL, dirname, connector, "enabled");
-      RPT_ATTR_TEXT(d1, NULL, dirname, connector, "status");
-   }
-   DBGTRC_DONE(debug, TRACE_GROUP, "");
-   return;
+   DBGTRC_DONE(debug, TRACE_GROUP, "%s", skip_reason);
 }
 
 
