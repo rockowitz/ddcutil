@@ -31,6 +31,7 @@
 #include "rtti.h"
 #include "sleep.h"
 #include "tuned_sleep.h"
+#include "vcp_version_base.h"
 
 #include "base_services.h"
 
@@ -55,6 +56,7 @@ void init_base_services() {
    init_status_code_mgt();
    init_tuned_sleep();
    init_displays();
+   init_vcp_version_base();
    init_i2c_bus_base();
    init_i2c_bus_aux();
    init_feature_metadata();

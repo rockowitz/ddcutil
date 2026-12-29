@@ -17,7 +17,7 @@
 
 #include "vcp/vcp_feature_codes.h"
 
-#include "ddc/ddc_vcp_version.h"
+#include "base/vcp_version_base.h"
 
 Display_Feature_Metadata *
 dyn_get_feature_metadata_by_dfr_and_vspec_dfm(

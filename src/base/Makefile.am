@@ -80,6 +80,7 @@ trace_control.c           \
 tuned_sleep.c             \
 status_code_mgt.c         \
 vcp_version.c             \
+vcp_version_base.c        \
 per_display_data.c        \
 display_retry_data.c
 
