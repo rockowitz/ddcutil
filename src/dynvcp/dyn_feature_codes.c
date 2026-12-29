@@ -254,7 +254,8 @@ dyn_get_feature_metadata_by_dfr_and_vspec_dfm(
  *         (Dynamic_Features_Record) or in the internal feature definitions
  *
  * @remark
- * Ensures user supplied features have been loaded by calling #dfr_load_by_mmk()
+ * Ensures user supplied features have been loaded by calling #dfr_load_by_mmk(),
+ * unless global variable enable_dynamic_features is false.
  */
 Display_Feature_Metadata *
 dyn_get_feature_metadata_by_mmk_and_vspec(
@@ -270,7 +271,7 @@ dyn_get_feature_metadata_by_mmk_and_vspec(
                   feature_code, mmk_repr(mmk), vspec.major, vspec.minor, sbool(with_default));
 
     Dynamic_Features_Rec * dfr = NULL;
-    if (check_udf) {
+    if (check_udf && enable_dynamic_features) {
        Error_Info * erec = dfr_load_by_mmk(mmk, &dfr);
        if (erec) {
           if (erec->status_code != DDCRC_NOT_FOUND || debug)
@@ -480,11 +481,14 @@ dyn_format_feature_detail(
    }
    else {        // TABLE_VCP_CALL
       DBGTRC_NOPREFIX(debug, TRACE_GROUP, "DDCA_TABLE_VCP_VALUE");
+      Buffer * table_value =
+            buffer_new_with_value(valrec->val.t.bytes, valrec->val.t.bytect, __func__);
       ok = dyn_format_table_feature_detail(
             dfm,
             // cp_version,
-            buffer_new_with_value(valrec->val.t.bytes, valrec->val.t.bytect, __func__),
+            table_value,
             aformatted_data);
+      buffer_free(table_value, __func__);
    }
 
    DBGTRC_RET_BOOL(debug, TRACE_GROUP, ok, "*aformatted_data=%s", *aformatted_data);
