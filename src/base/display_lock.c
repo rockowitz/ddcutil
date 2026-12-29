@@ -457,7 +457,7 @@ unlock_display(Display_Lock_Record * dlr) {
       g_mutex_unlock(&dlr->display_mutex);
    }
    g_mutex_unlock(&master_display_lock_mutex);
-   DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, err, "dlr->io_path=%s, final linux_thread_id=%d",
+   DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, err, "dlr->io_path=%s, final linux_thread_id=%jd",
          dpath_repr_t(&dlr->io_path), current_thread_id);
    return err;
 }
