@@ -802,6 +802,7 @@ ddca_get_mccs_version_by_dh(
 {
    bool debug = false;
    API_PROLOGX(debug, true, "");
+   API_PRECOND_W_EPILOG(true, p_spec);
    free_thread_error_detail();
    assert(library_initialized);
    DDCA_Status rc = 0;
