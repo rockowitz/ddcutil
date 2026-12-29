@@ -52,8 +52,6 @@
 
 #include "vcp/persistent_capabilities.h"
 
-#include "dynvcp/dyn_feature_files.h"
-
 #include "i2c/i2c_bus_collections.h"
 #include "i2c/i2c_bus_core.h"
 #include "i2c/i2c_x37.h"

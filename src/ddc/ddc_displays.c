@@ -70,8 +70,6 @@
 #include "usb/usb_displays.h"
 #endif
 
-#include "dynvcp/dyn_feature_files.h"
-
 #include "ddc/ddc_display_ref_reports.h"
 #include "ddc/ddc_initial_checks.h"
 #include "ddc/ddc_open_close.h"
