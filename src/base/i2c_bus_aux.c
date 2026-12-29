@@ -200,7 +200,7 @@ void i2c_dbgrpt_bus_info(I2C_Bus_Info * businfo, bool include_sysinfo, int depth
             RPT_ATTR_TEXT(d1+1, NULL, "/sys/class/drm", businfo->drm_connector_name, "dpms");
             // RPT_ATTR_EDID(depth+1, NULL, "/sys/class/drm", businfo->drm_connector_name, "edid");
             bool edid_found = GET_ATTR_EDID(NULL, "/sys/class/drm",businfo->drm_connector_name, "edid");
-            rpt_vstring(depth, "/sys/class/drm/%s/edid:                                  %s",
+            rpt_vstring(d1+1, "/sys/class/drm/%s/edid:                                  %s",
                   businfo->drm_connector_name, (edid_found) ? "Found" : "Not found");
          }
       }
