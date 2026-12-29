@@ -233,7 +233,7 @@ bool add_traced_api_call(const char * funcname) {
       if (!traced_api_call_table)
          traced_api_call_table = g_ptr_array_new();
       // n. g_ptr_array_find_with_equal_func() requires glib 2.54
-      bool missing = (gaux_string_ptr_array_find(traced_api_call_table, funcname) < 0);
+      missing = (gaux_string_ptr_array_find(traced_api_call_table, funcname) < 0);
       if (missing)
          g_ptr_array_add(traced_api_call_table, g_strdup(funcname));
       result = true;
@@ -289,7 +289,7 @@ bool add_traced_callstack_call(const char * funcname) {
  */
 void add_traced_file(const char * filename) {
    bool debug = false;
-   DBGF(debug, "Starting. filename = |%s|", __func__, filename);
+   DBGF(debug, "Starting. filename = |%s|", filename);
 
    if (!traced_file_table)
       traced_file_table = g_ptr_array_new();
@@ -308,7 +308,7 @@ void add_traced_file(const char * filename) {
          bname = temp;
       }
 
-      bool missing = (gaux_string_ptr_array_find(traced_file_table, bname) < 0);
+      missing = (gaux_string_ptr_array_find(traced_file_table, bname) < 0);
       if (missing)
          g_ptr_array_add(traced_file_table, bname);
       else
@@ -445,7 +445,7 @@ bool is_traced_callstack_call(const char * funcname) {
    bool result = (traced_callstack_call_table &&
                   gaux_string_ptr_array_find(traced_callstack_call_table, funcname) >= 0);
 
-   DBGF(debug, "funcname=|%s|, returning: %s", __func__, funcname, SBOOL(result));
+   DBGF(debug, "funcname=|%s|, returning: %s", funcname, SBOOL(result));
    return result;
 }
 
