@@ -309,6 +309,8 @@ The released library file is libddcutil.so.5.6.3.
   either in the libopts argument of **ddca_init2()** or in the [libddcutil]
   section of the configuration file.  Initialization also writes progress
   messages to the system log.
+- **ddca_get_feature_list_by_dref()** returns an empty list on failure.
+  Previously the caller's list was left unchanged.
 
 #### Shared Library Fixes
 
@@ -355,6 +357,15 @@ The released library file is libddcutil.so.5.6.3.
   and no libopts string, the syslog level argument was overridden by
   DDCA_SYSLOG_NEVER, so only messages written during initialization reached
   the system log.
+- Assertion failure in **ddca_get_feature_list_by_dref()** if the display's
+  VCP version was not 1.0, 2.0, 2.1, 2.2, or 3.0, e.g. if the monitor does not
+  support feature xDF.
+- Assertion failure in **ddca_get_feature_metadata_by_dref()** if the display
+  reference was invalid and the output variable was not NULL on entry.
+- Segmentation fault in **ddca_report_display_info_list()** if the list was
+  NULL.  It now does nothing.
+- Segmentation fault in **ddca_get_mccs_version_by_dh()** if the version
+  pointer was NULL.  It now returns DDCRC_ARG.
 
 ### Building
 
