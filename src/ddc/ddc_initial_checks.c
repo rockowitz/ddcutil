@@ -125,7 +125,9 @@ read_unsupported_feature(
    I2C_Bus_Info * businfo = (I2C_Bus_Info *) dref->detail;
    Per_Display_Data * pdd = dref->pdd;
    Parsed_Nontable_Vcp_Response * parsed_response_loc = NULL;
-   // turns off possible abbreviated NULL msg handling in ddc_write_read_with_retry()
+   // enables the testing-unsupported DDC Null Response handling in
+   // ddc_write_read_with_retry(): stop after ddcrc_null_response_max
+   // consecutive Null Responses
    dh->testing_unsupported_feature_active = true;
    bool dynamic_sleep_was_active = false;
 
@@ -698,7 +700,7 @@ static void explore_monitor_one_feature(Display_Handle * dh, Byte feature_code) 
    if (ddc_excp) {
       rpt_vstring(2, "ddc_get_nontable_vcp_value() for feature 0x%02x returned: %s",
             feature_code, errinfo_summary(ddc_excp));
-      free(ddc_excp);
+      errinfo_free(ddc_excp);
    }
    else {
       if (!parsed_response_loc->valid_response)
