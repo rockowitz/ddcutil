@@ -175,6 +175,11 @@ const char * drm_bus_type_name(uint8_t bus) {
        if (get_device_rc < 0) {
           DBGF(debug,  "drmGetDevice() returned %d = %s", get_device_rc, strerror(-get_device_rc));
        }
+       else if (ddev->bustype != DRM_BUS_PCI) {
+          // businfo is a union, only businfo.pci describes a PCI device
+          DBGF(debug, "Bus type %s, not PCI", drm_bus_type_name(ddev->bustype));
+          drmFreeDevice(&ddev);
+       }
        else {
           snprintf(busid2, sizeof(busid2), "%s:%04x:%02x:%02x.%d",
                  drm_bus_type_name(ddev->bustype),
