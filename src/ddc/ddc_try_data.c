@@ -172,7 +172,7 @@ void try_data_reset(Retry_Operation retry_type) {
    try_data[retry_type].highest_maxtries = current_maxtries;
    try_data[retry_type].lowest_maxtries =  current_maxtries;
 
-   for (int ndx=0; ndx < MAX_MAX_TRIES+1; ndx++)
+   for (int ndx=0; ndx < MAX_MAX_TRIES+2; ndx++)
       try_data[retry_type].counters[ndx] = 0;
 
    g_rec_mutex_unlock(&try_data_mutex);
@@ -218,7 +218,9 @@ void try_data_record_tries(Display_Handle * dh, Retry_Operation retry_type, DDCA
    g_rec_mutex_lock(&try_data_mutex);
    if (ddcrc == 0) {
       DBGMSF(debug, "Current stats_rec->maxtries=%d", stats_rec->maxtries);
-      assert(0 < tryct && tryct <= stats_rec->maxtries);
+      // Not stats_rec->maxtries: the caller read that limit before its try
+      // loop, and another thread may have lowered it since.
+      assert(0 < tryct && tryct <= MAX_MAX_TRIES);
 
       stats_rec->counters[tryct+1] += 1;
    }
