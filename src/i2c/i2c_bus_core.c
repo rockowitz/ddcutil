@@ -254,8 +254,8 @@ Error_Info * i2c_check_open_bus_alive(Display_Handle * dh) {
       // monitor's EDID, so status is checked first.
       if (businfo->drm_connector_name && is_sysfs_reliable_for_connector(businfo->drm_connector_name))
          edid_exists = !sysfs_connector_reports_disconnected(businfo->drm_connector_name) &&
-                       GET_ATTR_EDID(NULL, "/sys/class/drm/", businfo->drm_connector_name, "edid");
-      else  
+                       GET_ATTR_EDID(NULL, "/sys/class/drm", businfo->drm_connector_name, "edid");
+      else
          edid_exists = i2c_check_edid_exists_by_dh(dh);
    }
    if (!edid_exists) {
@@ -1022,7 +1022,7 @@ Error_Info * i2c_check_bus(I2C_Bus_Info * businfo, I2C_Check_Bus_Mode check_mode
                "Finding DRM connector name for bus %s using busno", dev_name);
          Found_Sys_Drm_Connector res = find_sys_drm_connector_by_busno_or_edid(businfo->busno,NULL);
          if (res.connector_name) {
-            businfo->drm_connector_name = strdup(res.connector_name);  // *** LEAKS ***
+            businfo->drm_connector_name = strdup(res.connector_name);
             businfo->drm_connector_found_by = DRM_CONNECTOR_FOUND_BY_BUSNO;
             businfo->drm_connector_id = res.connector_id;
             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
