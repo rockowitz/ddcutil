@@ -173,6 +173,9 @@ void dw_udev_teardown() {
    bool debug = false;
    udev_monitor_unref(mon);
    udev_unref(udev);
+   mon = NULL;
+   udev = NULL;
+   monitor_fd = -1;
    DBGTRC_EXECUTED(debug, TRACE_GROUP, "");
 }
 
@@ -281,12 +284,22 @@ STATIC void dbgrpt_dpcd_link_training(
       // is instead set by LINK_RATE_SET (eDP).  TRAINING_PATTERN_SELECT, bits 3:0
       // of TRAINING_PATTERN_SET, is 1-3 for TPS1-TPS3, 7 for TPS4, and 0 when no
       // training is in progress.  (Before DP 1.3 the field was bits 1:0.)
+      // DP 2.x 128b/132b links use codes 0x01, 0x04, 0x02 for UHBR10, UHBR13.5,
+      // UHBR20, none of which is a valid 8b/10b code.
       int link_bw          = cfg[0];
       int lane_ct          = cfg[1] & 0x1f;
       int training_pattern = cfg[2] & 0x0f;
-      rpt_vstring(depth, "DPCD via %s: LINK_BW_SET=0x%02x (%.2f Gbps/lane),"
+      char rate_desc[40];
+      switch (link_bw) {
+      case 0x00: g_snprintf(rate_desc, sizeof(rate_desc), "rate set by LINK_RATE_SET"); break;
+      case 0x01: g_snprintf(rate_desc, sizeof(rate_desc), "UHBR10, 10 Gbps/lane");      break;
+      case 0x04: g_snprintf(rate_desc, sizeof(rate_desc), "UHBR13.5, 13.5 Gbps/lane");  break;
+      case 0x02: g_snprintf(rate_desc, sizeof(rate_desc), "UHBR20, 20 Gbps/lane");      break;
+      default:   g_snprintf(rate_desc, sizeof(rate_desc), "%.2f Gbps/lane", link_bw * 0.27);
+      }
+      rpt_vstring(depth, "DPCD via %s: LINK_BW_SET=0x%02x (%s),"
                          " LANE_COUNT_SET=%d, TRAINING_PATTERN_SELECT=%d",
-                         aux_name, link_bw, link_bw * 0.27, lane_ct, training_pattern);
+                         aux_name, link_bw, rate_desc, lane_ct, training_pattern);
       if (training_pattern != 0)
          rpt_vstring(depth, "TRAINING_PATTERN_SELECT %d: link training is in progress.",
                             training_pattern);
@@ -435,7 +448,6 @@ STATIC void dbgrpt_interpreted_udev_event_detail(Udev_Event_Detail * detail, int
             rpt_label(d2, "announces that a display was connected or disconnected.");
          }
          else {
-            rpt_label(d1, "Subsystem: drm, other than Action change:");
             rpt_label(d2, "A DRM property changed with no HOTPLUG flag, a mode set for instance.");
             rpt_label(d2, "Not a connection change, though the watch thread rescans regardless.");
          }
@@ -827,7 +839,7 @@ int dw_udev_drain() {
 
    int drained_ct = 0;
    if (monitor_fd < 0) {
-      DUAL_MSGX(debug, DDCA_SYSLOG_ERROR, TRACE_GROUP, "monitor_fd mpt set");
+      DUAL_MSGX(debug, DDCA_SYSLOG_ERROR, TRACE_GROUP, "monitor_fd not set");
       goto bye;
    }
 
@@ -871,7 +883,7 @@ int dw_udev_drain() {
 
 bye:
    DECORATED_SYSLOG(DDCA_SYSLOG_NOTICE, "Drained %d additional queued udev event(s)", drained_ct);
-   DBGTRC_DONE(debug, TRACE_GROUP, , "Drained %d additional queued udev event(s)", drained_ct);
+   DBGTRC_DONE(debug, TRACE_GROUP, "Drained %d additional queued udev event(s)", drained_ct);
    return drained_ct;
 }
 
