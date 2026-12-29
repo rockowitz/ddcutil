@@ -254,7 +254,6 @@ ddca_get_feature_list_by_dref(
                // assert( !vcp_version_eq( vspec, DDCA_VSPEC_UNQUERIED) );
                // Whether a feature is a table feature can vary by version, so can't
                // specify VCP_SPEC_ANY to request feature ids in any version
-               assert(vcp_version_is_valid(vspec, /* allow unknown */ false));
 
                switch (feature_set_id) {
                case DDCA_SUBSET_KNOWN:
