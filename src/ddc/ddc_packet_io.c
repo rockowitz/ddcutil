@@ -70,7 +70,7 @@ static DDCA_Trace_Group TRACE_GROUP = DDCA_TRC_DDCIO;
 
 bool DDC_Read_Bytewise  = DEFAULT_DDC_READ_BYTEWISE;
 bool simulate_null_msg_means_unsupported = false;
-bool retry_write_eio_error = false;
+int  write_io_error_retry_max = 0;   // max retries of a write that fails with -EIO
 
 
 #ifdef DEPRECATED
@@ -504,8 +504,9 @@ ddc_classify_write_read_error(
            break;
 
       case (-EIO):
-           // The caller makes -EIO retryable if the write failed and the
-           // display is known to be present.
+           // The caller makes -EIO retryable, up to write_io_error_retry_max
+           // times, if the write failed, the display is known to be present,
+           // and its driver is the Nvidia proprietary driver.
            retryable = false;
            break;
 
@@ -636,7 +637,6 @@ ddc_write_read_with_retry(
                                              : try_data_get_maxtries(WRITE_READ_TRIES_OP);
    int  ddcrc_null_response_max = 3;
    int  write_eio_ctr = 0;
-   int  write_eio_max = 2;
    Error_Info * master_error = NULL;
    DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,"ddcrc_null_response_max=%d, read_bytewise=%s",
                                         ddcrc_null_response_max, sbool(read_bytewise));
@@ -712,20 +712,20 @@ ddc_write_read_with_retry(
 
          // A monitor that is off, in standby, or without a video signal may not
          // acknowledge the write (-EIO) and then answer the next try, as release
-         // 1.4 relied on.  If retry_write_eio_error is set, retry a failed
-         // write once, but only for a display known to be present, i.e. one
+         // 1.4 relied on.  Retry a failed write up to write_io_error_retry_max
+         // times, but only for a display known to be present, i.e. one
          // whose x37 answered when its bus was checked, and only with the
          // Nvidia proprietary driver, which reports a write NAK as -EIO.
          // -EIO from the read is not retried: some monitors return it for
          // unsupported features.
-         if (retry_write_eio_error && psc == -EIO &&
-             is_write_step_error(cur_excp) && is_known_present(dh->dref) &&
-             is_nvidia_proprietary_driver(dh->dref)) {
+         if (psc == -EIO && is_write_step_error(cur_excp)) {
             write_eio_ctr++;
-            retryable = (write_eio_ctr < write_eio_max);
+            retryable = write_eio_ctr <= write_io_error_retry_max &&
+                        is_known_present(dh->dref) &&
+                        is_nvidia_proprietary_driver(dh->dref);
             DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
-                  "-EIO on write, write_eio_ctr=%d, retryable=%s",
-                  write_eio_ctr, sbool(retryable));
+                  "-EIO on write, write_eio_ctr=%d, write_io_error_retry_max=%d, retryable=%s",
+                  write_eio_ctr, write_io_error_retry_max, sbool(retryable));
          }
       }    // psc < 0
       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,

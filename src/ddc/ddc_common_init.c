@@ -474,9 +474,6 @@ init_experimental_options(Parsed_Cmd* parsed_cmd) {
 #ifdef GET_EDID_USING_SYSFS
    if (parsed_cmd->flags2 & CMD_FLAG2_F15)
       verify_sysfs_edid = true;
-#else
-   if (parsed_cmd->flags2 & CMD_FLAG2_F15)
-      retry_write_eio_error = true; // retry a write that fails with -EIO once, for a display known present
 #endif
 
    if (parsed_cmd->flags2 & CMD_FLAG2_F16)
@@ -544,8 +541,6 @@ init_experimental_options(Parsed_Cmd* parsed_cmd) {
         flock_poll_millisec = parsed_cmd->i3;
    if (parsed_cmd->flags2 & CMD_FLAG2_I4_SET)
         flock_max_wait_millisec = parsed_cmd->i4;
-   // if (parsed_cmd->flags & CMD_FLAG_FL1_SET)
-   //     dsa2_step_floor = dsa2_multiplier_to_step(parsed_cmd->fl1);
 
 #ifdef WATCH_DISPLAYS
    // Unlike --i9, which delays within dw_start_watch_displays() and so blocks
@@ -572,6 +567,12 @@ init_experimental_options(Parsed_Cmd* parsed_cmd) {
    if (parsed_cmd->i16 >= 0 && (parsed_cmd->flags2 & CMD_FLAG2_I16_SET))
       drain_pause_ms = parsed_cmd->i16;    // 0 = drain immediately, no coalescing
 #endif
+
+   if (parsed_cmd->flags2 & CMD_FLAG2_I17_SET)
+        write_io_error_retry_max = parsed_cmd->i17;   // retries of a write that fails with -EIO
+
+   // if (parsed_cmd->flags & CMD_FLAG_FL1_SET)
+   //     dsa2_step_floor = dsa2_multiplier_to_step(parsed_cmd->fl1);
 }
 
 

@@ -63,7 +63,7 @@ report_experimental_options(Parsed_Cmd * parsed_cmd, int depth)
 #ifdef GET_EDID_USING_SYSFS
    REPORT_FLAG_OPTION(15, "Verify sysfs EDID reads");
 #else
-   REPORT_FLAG_OPTION(15, "Retry a write that fails with -EIO once (retry_write_eio_error)");
+   REPORT_FLAG_OPTION(15, "Unused");
 #endif
    REPORT_FLAG_OPTION(16, "Tag output messages");
    REPORT_FLAG_OPTION(17, "Force open failure");
@@ -111,6 +111,7 @@ report_experimental_options(Parsed_Cmd * parsed_cmd, int depth)
    rpt_vstring(depth+1, "Utility option --i14:         Pause after udev add event ms (default = %d)", DEFAULT_PAUSE_AFTER_ADD_MS);
    rpt_vstring(depth+1, "Utility option --i15:         Udev watch execution statistics interval seconds, 0=off (default=%d)", DEFAULT_UDEV_WATCH_STATS_INTERVAL_SEC);
    rpt_vstring(depth+1, "Utility option --i16:         Pause allowing udev events to coalesce ms (default = %d)", DEFAULT_DRAIN_PAUSE_MS);
+   rpt_vstring(depth+1, "Utility option --i17:         Max retries of a write that fails with -EIO (write_io_error_retry_max, default = 0)");
 
    rpt_vstring(depth+1, "Utility option --s1:          Unused");
    rpt_vstring(depth+1, "Utility option --s2:          Unused");
