@@ -34,8 +34,6 @@
 #include "base/core.h"
 #include "base/rtti.h"
 
-#include "cmdline/parsed_cmd.h"
-
 #include "sysfs_simple.h"
 
 static const DDCA_Trace_Group TRACE_GROUP = DDCA_TRC_SYSFS;
