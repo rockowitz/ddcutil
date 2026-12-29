@@ -856,9 +856,6 @@ retry:
          // DBGMSG("breaking");
          break;
       }
-      if (rc == -EBUSY) {
-         DBGTRC_NOPREFIX(debug, TRACE_GROUP, "EDID read failed with -EBUSY.  Will retry.");
-      }
       assert(rc <= 0);
       if (rc == 0) {
          // rawedid->len = 128;
