@@ -215,8 +215,6 @@ ddc_get_nontable_vcp_value_full(
       excp = ERRINFO_NEW(DDCRC_DISCONNECTED, "");
       goto bye;
    }
-   I2C_Bus_Info * businfo = dref->detail;
-
    if (enable_mock_data) {
       Error_Info * mock_errinfo = mock_get_nontable_vcp_value(feature_code, parsed_response_loc);
       if (mock_errinfo || *parsed_response_loc) {
@@ -225,6 +223,21 @@ ddc_get_nontable_vcp_value_full(
          goto bye;
       }
    }
+
+   // ddc_write_read_with_retry() is I2C only, and for a USB display
+   // dref->detail is a Usb_Monitor_Info, not an I2C_Bus_Info.
+   if (DREF_IO_MODE(dref) == DDCA_IO_USB) {
+#ifdef ENABLE_USB
+      Public_Status_Code psc = usb_get_nontable_vcp_value(dh, feature_code, parsed_response_loc);
+      if (psc != 0)
+         excp = ERRINFO_NEW(psc, NULL);
+#else
+      PROGRAM_LOGIC_ERROR("ddcutil not built with USB support");
+      excp = ERRINFO_NEW(DDCRC_INTERNAL_ERROR, NULL);
+#endif
+      goto bye;
+   }
+   I2C_Bus_Info * businfo = dref->detail;
 
    DDC_Packet * response_packet_ptr = NULL;
    DDC_Packet * request_packet_ptr = create_ddc_getvcp_request_packet(
@@ -247,7 +260,7 @@ ddc_get_nontable_vcp_value_full(
            expected_subtype,
            Write_Read_Flags_None,
            &response_packet_ptr,
-           -1
+           explicit_max_tries
         );
    ASSERT_IFF(excp, !response_packet_ptr);
    if ( IS_DBGTRC(debug, TRACE_GROUP)) {
@@ -370,7 +383,7 @@ ddc_get_table_vcp_value(
             feature_code,
             Write_Read_Flag_All_Zero_Response_Ok | Write_Read_Flag_Table_Read,
             &paccumulator);
-   if (debug || ddc_excp) {
+   if (ddc_excp) {
       DBGTRC_NOPREFIX(debug, TRACE_GROUP,
              "multi_part_read_with_retry() returned %s", psc_desc(ddc_excp->status_code));
    }
@@ -902,6 +915,12 @@ ddc_set_verified_vcp_value_with_retry(
       GPtrArray * verification_failures = g_ptr_array_new();
 
       for (int try_ctr = 0; try_ctr < max_setvcp_verify_tries; try_ctr++) {
+         // A failed verification returns the value read back.  Free it
+         // before the next try replaces it.
+         if (newval_loc && *newval_loc) {
+            free_single_vcp_value(*newval_loc);
+            *newval_loc = NULL;
+         }
          // erec = ddc_set_nontable_vcp_value(dh, vrec->opcode, VALREC_CUR_VAL(vrec));
          erec = ddc_set_vcp_value(dh, vrec, newval_loc);
          if (!erec || ERRINFO_STATUS(erec) != DDCRC_VERIFY)
