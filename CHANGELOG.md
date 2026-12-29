@@ -322,6 +322,9 @@ The released library file is libddcutil.so.5.6.3.
   set a 0 poll or watch retry interval.  The function now returns DDCRC_ARG,
   changing no setting, if any interval other than the initial stabilization
   delay is 0.
+- No DDCA_EVENT_DISPLAY_DISCONNECTED was emitted when a display was
+  disconnected if DDC communication had never worked for it, although
+  DDCA_EVENT_DISPLAY_CONNECTED had been emitted when it was connected.
 
 ### Building
 
