@@ -812,11 +812,14 @@ show_feature_set_values2_dfm(
                   msg_fh);
             assert( (psc==0 && formatted_value) || (psc!=0 && !formatted_value) );
             if (psc == 0) {
-               if (collector)
+               if (collector) {
+                  // the collector takes ownership of formatted_value
                   g_ptr_array_add(collector, formatted_value);
-               else
+               }
+               else {
                   f0printf(outf, "%s\n", formatted_value);
-               free(formatted_value);
+                  free(formatted_value);
+               }
                if (features_seen)
                   *features_seen = bs256_insert(*features_seen, dfm->feature_code);  // note that feature was read
             }
