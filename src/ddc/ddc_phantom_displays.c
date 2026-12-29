@@ -90,9 +90,11 @@ is_phantom_display(Display_Ref* invalid_dref, Display_Ref * valid_dref) {
             ok = RPT_ATTR_TEXT(0, &attr_value, invalid_rpath, "status");
             if (!ok  || !streq(attr_value, "disconnected"))
                result = false;
+            free(attr_value);
             ok = RPT_ATTR_TEXT(0, &attr_value, invalid_rpath, "enabled");
             if (!ok  || !streq(attr_value, "disabled"))
                result = false;
+            free(attr_value);
             GByteArray * edid;
             ok = RPT_ATTR_EDID(0, &edid, invalid_rpath, "edid");    // is "edid" needed
             if (ok) {
@@ -100,6 +102,7 @@ is_phantom_display(Display_Ref* invalid_dref, Display_Ref * valid_dref) {
                g_byte_array_free(edid, true);
             }
          }
+         free(invalid_rpath);
          set_rpt_sysfs_attr_silent(old_silent);
       }
    }
