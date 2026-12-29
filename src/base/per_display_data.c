@@ -462,7 +462,9 @@ void dbgrpt_per_display_data(Per_Display_Data * pdd, int depth) {
    rpt_vstring(d1, "multi_part_read_in_progress                              : %s", sbool(pdd->multi_part_read_in_progress));
    rpt_vstring(d1, "successful_sleep_multiplier_ct                           : %d", pdd->successful_sleep_multiplier_ct);
    rpt_vstring(d1, "total_successful_sleep_multiplier                        : %5.2f", pdd->total_successful_sleep_multiplier);
-   rpt_vstring(d1, "average successful sleep _multiplier                     : %3.2f", pdd->total_successful_sleep_multiplier/pdd->successful_sleep_multiplier_ct);
+   rpt_vstring(d1, "average successful sleep _multiplier                     : %3.2f",
+         (pdd->successful_sleep_multiplier_ct == 0) ? -1.0 :
+            pdd->total_successful_sleep_multiplier/pdd->successful_sleep_multiplier_ct);
    rpt_vstring(d1, "min_successful_sleep_multiplier                          : %3.2f", pdd->min_successful_sleep_multiplier);
    rpt_vstring(d1, "max_successful_sleep_multiplier                          : %3.2f", pdd->max_successful_sleep_multiplier);
 
