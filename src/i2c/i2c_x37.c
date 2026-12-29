@@ -513,6 +513,27 @@ i2c_detect_x37(int fd, char * driver) {
       DBGTRC_NOPREFIX(debug, TRACE_GROUP,
                      "invoke_i2c_reader() for slave address x37 returned %s", psc_name_code(rc));
 
+      // The zero length write fallback can report x37 responsive when nothing
+      // answers there.  Some adapters complete a zero length write whether or not
+      // any device ACKs the address.  Tested 2026-12-29 with i2ctransfer w0@addr,
+      // which issues the same I2C_RDWR transfer as invoke_i2c_writer():
+      // - nvidia proprietary (ritter): two buses with no display, whose EDID reads
+      //   fail with EIO, succeeded at 0x37, 0x50, and 0x36.  The bus of a Dell
+      //   U2719DX succeeded at 0x36, where nothing is.  Three other buses failed
+      //   with EIO, and one answered correctly.
+      // - i915 (banner): a DP AUX bus with a display succeeded at 0x36.  A GMBUS bus
+      //   and another AUX bus failed correctly, with ENXIO and EREMOTEIO.
+      // - amdgpu (darksand): all three buses tested failed correctly at 0x36, with EIO.
+      // The fallback is reached only on a bus that returned an EDID and whose
+      // display did not answer the 1 byte read, i.e. the display this test exists
+      // to classify, e.g. one with DDC/CI turned off.  On such an adapter that
+      // display is reported x37 responsive, and fails later in the DDC checks
+      // instead.  No display at hand fails the 1 byte read, so this was shown at
+      // the protocol level only, not end to end.
+      // Alternatives: the 1 byte write used before (the Dell P2715Q answers writes
+      // but not reads), or I2C_SMBUS_QUICK gated on I2C_FUNC_SMBUS_QUICK.  Either
+      // could also be fooled by such adapters, but neither depends on how an
+      // adapter handles a zero length transfer.
       if (rc != 0) {
          Byte writebuf = 0x00;
          // rc = invoke_i2c_writer(fd, 0x37, 1, &writebuf);
