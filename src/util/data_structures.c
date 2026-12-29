@@ -28,7 +28,7 @@ const char * none_some_all_name(None_Some_All value) {
    char * result = "NONE";
    switch(value) {
    case SOME:    result = "SOME";   break;
-   case ALL:     result = "All";    break;
+   case ALL:     result = "ALL";    break;
    case NONE:    result = "NONE";   break;   // redundant, but exhausts the switch
    }
    return result;
@@ -1544,6 +1544,7 @@ Bit_Set_256 bs256_from_string(
     if (ntsal == 0) {
        if (debug)
           printf("(bs256_from_string) Empty string\n");
+       g_ptr_array_free(errors, true);
     }
     else {
        bool ok = true;
