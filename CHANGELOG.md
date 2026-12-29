@@ -318,6 +318,10 @@ The released library file is libddcutil.so.5.6.3.
   identifier created by **ddca_create_edid_display_identifier()**.
 - Segmentation fault after a display status callback that left one display
   open.  If the callback left more than one display open, some were not closed.
+- Assertion failure in display watching after **ddca_set_display_watch_settings()**
+  set a 0 poll or watch retry interval.  The function now returns DDCRC_ARG,
+  changing no setting, if any interval other than the initial stabilization
+  delay is 0.
 
 ### Building
 
