@@ -244,9 +244,9 @@ dfr_load_by_mmk(
                 &dfr);
      //        }
 #endif
-            g_ptr_array_free(lines, true);
             assert( (errs && !dfr) || (!errs && dfr));
          }
+         g_ptr_array_free(lines, true);
          free(fqfn);
       }
       else {
@@ -356,7 +356,7 @@ dfr_check_by_dref(
       }
    }
 
-   DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "dref->drf=%p", dref->dfr);
+   DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "dref->dfr=%p", dref->dfr);
    return errs;
 }
 
@@ -372,7 +372,7 @@ dfr_check_by_dh(
    Display_Ref * dref = dh->dref;
    Error_Info * errs = dfr_check_by_dref(dref);
 
-   DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "dh->dref->drf=%p", dh->dref->dfr);
+   DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "dh->dref->dfr=%p", dh->dref->dfr);
    return errs;
 }
 
@@ -406,6 +406,7 @@ dfr_check_by_mmk(
 
 
 void init_dyn_feature_files() {
+   RTTI_ADD_FUNC(dfr_check_by_dh);
    RTTI_ADD_FUNC(dfr_check_by_dref);
    RTTI_ADD_FUNC(dfr_load_by_mmk);
    RTTI_ADD_FUNC(dfr_find_feature_def_file);
