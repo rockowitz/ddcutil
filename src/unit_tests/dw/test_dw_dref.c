@@ -195,7 +195,7 @@ static void test_remove_before_recheck(void) {
    CK(ref != NULL);
    if (ref) {
       CK_INT(ref->dispno, DISPNO_INVALID);
-      CK(dw_remove_display_by_businfo(bus) == NULL);
+      CK(dw_remove_display_by_businfo(bus) == ref);   // returned so a disconnect is emitted
       CK(ref->disconnected);
       CK(ref->detail == NULL);
       CK(!dw_needs_initial_recheck(ref));

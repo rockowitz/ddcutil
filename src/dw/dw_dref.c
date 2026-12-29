@@ -188,8 +188,13 @@ bye:
  *  for that bus (i.e. one with the DREF_DISCONNECTED flag not set).
  *  If found, sets the DREF_DISCONNECTED flag.
  *
+ *  If there is no valid display, a display with dispno DISPNO_INVALID on the
+ *  bus is retired and returned instead.  The caller emits a disconnect event
+ *  for the returned display.  An invalid display added by
+ *  dw_hotplug_change_handler() had a connect event emitted for it.
+ *
  *  @param  businfo
- *  @return Display_Ref
+ *  @return Display_Ref, NULL if none found
  */
 Display_Ref * dw_remove_display_by_businfo(I2C_Bus_Info * businfo) {
    bool debug = false;
@@ -199,13 +204,20 @@ Display_Ref * dw_remove_display_by_businfo(I2C_Bus_Info * businfo) {
    Display_Ref * dref = GET_DREF_BY_BUSNO(busno, /*ignore_invalid*/ true);
    // An invalid display is invisible to the lookup above but may have a
    // pending DDC recheck. Retire it before the bus is reset or reused.
+   // The first one found is returned, so that it is marked disconnected below
+   // and the caller emits a disconnect event for it.  There should be no other.
    if (!dref) {
       GPtrArray * refs = ddc_get_filtered_display_refs(true, false);
       for (guint i = 0; i < refs->len; i++) {
          Display_Ref * pending = g_ptr_array_index(refs, i);
          if (pending->dispno == DISPNO_INVALID && DREF_IO_MODE(pending) == DDCA_IO_I2C &&
              DREF_BUSNO(pending) == busno)
-            mark_display_ref_disconnected(pending);
+         {
+            if (!dref)
+               dref = pending;
+            else
+               mark_display_ref_disconnected(pending);
+         }
       }
       g_ptr_array_free(refs, true);
    }
