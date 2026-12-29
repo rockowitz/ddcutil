@@ -1437,7 +1437,7 @@ dsa2_restore_persistent_stats() {
             busno = i2c_name_to_busno(pieces[fieldndx++]);    // field 0
             rtable = new_results_table(busno);
             // rtable->initial_step_from_cache = true;
-            ok = (busno >= 0);
+            ok = (busno >= 0 && busno <= I2C_BUS_MAX);   // index into results_tables
          }
          assert(!ok || rtable);
 
