@@ -172,9 +172,10 @@ file_get_first_line(
            printf("Nothing to read from %s\n", fn);
       }
       else {
-         if (strlen(single_line) > 0) {
-            // single_line has trailing \n, replace it with '\0'
-            single_line[strlen(single_line)-1] = '\0';
+         size_t linelen = strlen(single_line);
+         if (linelen > 0 && single_line[linelen-1] == '\n') {
+            // drop the trailing \n, but not the last character of a final line without one
+            single_line[linelen-1] = '\0';
             // printf("\n%s", single_line);     // single_line has trailing \n
          }
       }
@@ -909,6 +910,10 @@ dir_filtered_ordered_foreach(
  *  \remark
  *  Returning the count of unfiltered lines is a bit odd, but the caller can
  *  get the filtered count from line_array->len
+ *  \remark
+ *  **free_strings** is ignored.  This function sets g_free() as the free function
+ *  of **line_array**, so lines removed by filtering are always freed.  Freeing
+ *  them again here as well would free each one twice.
  */
 int
 read_file_with_filter(
@@ -942,7 +947,7 @@ read_file_with_filter(
          filter_terms,
          ignore_case,
          limit,
-         free_strings);
+         false);     // line_array has free function set, which frees removed lines
    }
    else { // rc == 0
       DBGF(debug, "Empty file");
