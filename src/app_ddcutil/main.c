@@ -831,7 +831,7 @@ DDCA_Syslog_Level preparse_syslog_level(int argc, char** argv) {
    else {
       syslog_pos = ntsa_findx(argv, "--syslog=", str_starts_with);
       if (syslog_pos >= 0)
-         syslog_arg = argv[syslog_pos] + strlen("--syslog");
+         syslog_arg = argv[syslog_pos] + strlen("--syslog=");
    }
    if (syslog_arg) {
       DBGMSF(debug, "Parsing initial log level: |%s|", syslog_arg);
