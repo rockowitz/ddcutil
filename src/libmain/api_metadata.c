@@ -598,7 +598,6 @@ ddca_get_feature_metadata_by_dref(
    );
    ASSERT_IFF(psc==0, *metadata_loc);
    API_EPILOG_RET_DDCRC(debug, RESPECT_QUIESCE, psc, "");
-   return psc;
 }
 
 
