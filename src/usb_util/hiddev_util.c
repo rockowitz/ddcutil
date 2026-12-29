@@ -137,8 +137,9 @@ get_hiddev_device_names_using_udev() {
        path = udev_list_entry_get_name(dev_list_entry);
        dev = udev_device_new_from_syspath(udev, path);
        const char * sysname = udev_device_get_sysname(dev);
-       if (str_starts_with(sysname, "hiddev")) {
-          g_ptr_array_add(dev_names, g_strdup(udev_device_get_devnode(dev)));
+       const char * devnode = udev_device_get_devnode(dev);
+       if (str_starts_with(sysname, "hiddev") && devnode) {
+          g_ptr_array_add(dev_names, g_strdup(devnode));
        }
        udev_device_unref(dev);
     }
@@ -187,7 +188,7 @@ bool force_hiddev_monitor(int fd) {
    bool debug = false;
    bool result = false;
 
-   struct hiddev_devinfo dev_info;
+   struct hiddev_devinfo dev_info = {0};
 
    int rc = ioctl(fd, HIDIOCGDEVINFO, &dev_info);
    if (rc != 0) {
@@ -366,7 +367,7 @@ Buffer * hiddev_collect_single_byte_usage_values(
           break;
        }
        if (uref.value &0xffffff00) {     // if high order bytes non-zero
-          if (true)
+          if (debug)
              printf("(%s) High order bytes of value for usage %d are non-zero\n", __func__, undx);
           ok = false;
           break;
@@ -428,7 +429,6 @@ bool hiddev_is_field_edid(int fd, struct hiddev_report_info * rinfo, int field_i
    rc = ioctl(fd, HIDIOCGFIELDINFO, &finfo);
    if (rc != 0)
       REPORT_USB_IOCTL_ERROR("HIDIOCGFIELDINFO", errno);
-   assert(rc == 0);
    if (debug) {
       if (finfo.field_index != saved_field_index && debug) {
          printf("(%s) !!! ioctl(HIDIOCGFIELDINFO) changed field_index from %d to %d\n",
@@ -438,11 +438,11 @@ bool hiddev_is_field_edid(int fd, struct hiddev_report_info * rinfo, int field_i
       }
    }
 
-   if (finfo.maxusage >= 128)
+   if (rc == 0 && finfo.maxusage >= 128)
       all_usages_edid = ( hiddev_get_identical_ucode(fd, &finfo, field_index) == 0x00800002 );
 
    if (debug)
-      printf("(%s) Returning: %s", __func__, sbool(all_usages_edid));
+      printf("(%s) Returning: %s\n", __func__, sbool(all_usages_edid));
    return all_usages_edid;
 }
 
@@ -650,7 +650,7 @@ hiddev_find_report(int fd, __u32 report_type, __u32 ucode, bool match_all_ucodes
          // report_hid_field_locator(result, 1);
       }
       else
-         printf("(%s) Returning NULL", __func__);
+         printf("(%s) Returning NULL\n", __func__);
    }
    return result;
 }
@@ -690,7 +690,7 @@ locate_edid_report(int fd) {
          // report_hid_field_locator(result, 1);
       }
       else
-         printf("(%s) Returning NULL", __func__);
+         printf("(%s) Returning NULL\n", __func__);
    }
 
    return result;
@@ -793,7 +793,7 @@ Buffer * hiddev_get_multibyte_report_value_by_hid_field_locator(
    if (rc != 0) {
       if (errno == EINVAL) {
          if (debug)
-            printf("(%s) ioctl(HIDIOCGUSAGES) returned EINVAL\n", __func__);
+            printf("(%s) ioctl(HIDIOCGREPORT) returned EINVAL\n", __func__);
       }
       else
          REPORT_USB_IOCTL_ERROR("HIDIOCGREPORT", errno);
@@ -941,7 +941,7 @@ char * get_hiddev_name(int fd) {
    for (int ndx=0; ndx < blen; ndx++)
    buf1[ndx] = '\0';   // initialize to avoid valgrind warning
    // returns length of result, including terminating null
-   int rc = ioctl(fd, HIDIOCGNAME(blen), buf1);
+   int rc = ioctl(fd, HIDIOCGNAME(blen-1), buf1);   // leave final byte 0
    // printf("(%s) HIDIOCGNAME returned %d\n", __func__, rc);
    // hex_dump(buf1,64);
    char * result = NULL;
