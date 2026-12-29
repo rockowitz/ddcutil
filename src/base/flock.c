@@ -431,9 +431,9 @@ Status_Errno flock_unlock_by_fd(int fd) {
 
    int rc = flock(fd, LOCK_UN);
    if (rc < 0) {
-      result = errno;
+      result = -errno;
       DBGTRC_NOPREFIX(true, TRACE_GROUP, "Unexpected error from flock(..,LOCK_UN): %s",
-            psc_desc(-result));
+            psc_desc(result));
    }
 
    DBGTRC_RET_DDCRC(debug, DDCA_TRC_BASE, result, "filename=%s", filename_for_fd_t(fd));
