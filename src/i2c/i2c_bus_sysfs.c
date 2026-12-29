@@ -105,7 +105,7 @@ void take_connector_snapshot() {
    //    DBGMSG("connector_smapshot:");
    //    dbgrpt_basic_drm_connectors(connector_snapshot, 3);
    // }
-   DBGTRC_DONE(false, DDCA_TRC_NONE, "%d connectors", connector_snapshot->len);
+   DBGTRC_DONE(debug, DDCA_TRC_NONE, "%d connectors", connector_snapshot->len);
 }
 
 
@@ -546,9 +546,7 @@ Found_Sys_Drm_Connector find_sys_drm_connector_by_busno_or_edid(
          : find_sys_drm_connector_by_busno_or_edid_sysfs(   busno, edid_bytes);
 
    if (connector_snapshot_active &&  drm_connector_lookup_compare) {
-      Found_Sys_Drm_Connector alt = (connector_snapshot_active)
-         ? find_sys_drm_connector_by_busno_or_edid_sysfs(   busno, edid_bytes)
-         : find_sys_drm_connector_by_busno_or_edid_snapshot(busno, edid_bytes);
+      Found_Sys_Drm_Connector alt = find_sys_drm_connector_by_busno_or_edid_sysfs(busno, edid_bytes);
 
       if (!streq(result.connector_name, alt.connector_name) ||
            result.found_by     != alt.found_by ||

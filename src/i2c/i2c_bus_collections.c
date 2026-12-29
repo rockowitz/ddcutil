@@ -158,7 +158,6 @@ i2c_get_device_numbers_using_readdir(bool include_ignorable_devices) {
          if (str_starts_with(dent->d_name, I2C"-")) {
             busno = i2c_name_to_busno(dent->d_name);
             if (busno >= 0) {
-               assert(busno < 256);
                // note /dev/i2c-255 is a special case in the kernel
                if (busno < I2C_BUS_MAX) {  // silently ignore high bus numbers
                   if (include_ignorable_devices || !sysfs_is_ignorable_i2c_device(busno))
