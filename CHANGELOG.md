@@ -289,6 +289,11 @@ minor bug fixes for specific situations.
   error.
 - A function name containing a "%" specified on a tracing option, e.g.
   ***--trcfunc***, could cause a segfault if the function was not found.
+- Segmentation fault when tracing trace group UDF, e.g. ***--trace UDF***,
+  while creating a feature set.
+- Memory corruption when reporting capabilities if a feature has an empty
+  value list, e.g. "10()", and ddcutil has no names for the feature's values.
+- Memory leak when a user defined feature file exists but cannot be read.
 
 ### Shared Library
 
@@ -325,6 +330,8 @@ The released library file is libddcutil.so.5.6.3.
 - No DDCA_EVENT_DISPLAY_DISCONNECTED was emitted when a display was
   disconnected if DDC communication had never worked for it, although
   DDCA_EVENT_DISPLAY_CONNECTED had been emitted when it was connected.
+- Memory leak each time a Table feature value was formatted, e.g. by
+  **ddca_format_any_vcp_value_by_dref()**.
 
 ### Building
 
