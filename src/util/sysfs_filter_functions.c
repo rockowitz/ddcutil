@@ -87,6 +87,21 @@ bool predicate_cardN(const char * value) {
 }
 
 
+/** Tests if a value appears to be a DRM connector, e.g "card2-DP-1",
+ *  whether or not the connector is excluded by is_excluded_card_connector().
+ *  Only the initial part of the value being tested is actually checked.
+ *
+ *  For tests of what a driver implements, which an exclusion does not
+ *  change.  Use predicate_cardN_connector() to find connectors to examine.
+ *
+ *  @param  value value to test
+ *  @result true/false
+ */
+bool predicate_cardN_connector_unfiltered(const char * value) {
+   return compile_and_eval_regex(cardN_connector_pattern, value);
+}
+
+
 /** Tests if a value appears to be a DRM connector, e.g "card2-DP-1"
  *  Only the initial part of the value being tested is actually checked.
  *  A connector excluded by is_excluded_card_connector() fails the test.
@@ -98,7 +113,7 @@ bool predicate_cardN_connector(const char * value) {
    bool debug = false;
    if (debug)
       printf("(%s) Starting. value=|%s|\n", __func__, value);
-   bool b1 = compile_and_eval_regex(cardN_connector_pattern, value) &&
+   bool b1 = predicate_cardN_connector_unfiltered(value) &&
              !is_excluded_card_connector(value);
    if (debug)
       printf("(%s) Returning %s, value=|%s|\n", __func__, sbool( b1), value);

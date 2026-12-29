@@ -21,6 +21,7 @@ bool is_excluded_card_connector(const char * connector_name);
 
 bool predicate_cardN(          const char * value);
 bool predicate_cardN_connector(const char * value);
+bool predicate_cardN_connector_unfiltered(const char * value);
 bool predicate_i2c_N(          const char * value);
 bool predicate_any_D_00hh(     const char * value);
 

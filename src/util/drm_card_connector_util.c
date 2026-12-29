@@ -119,7 +119,9 @@ void do_one_card(const char * dirname, const char * fn, void* accumulator, int d
    char buf[PATH_MAX];
    g_snprintf(buf, sizeof(buf), "%s/%s", dirname, fn);
    DBGF(debug, "Examining dir buf=%s", buf);
-   dir_foreach(buf, predicate_cardN_connector, dir_foreach_set_true, accumulator, depth);
+   // Unfiltered: a connector excluded by --ignore-driver or
+   // --ignore-sysfs-drm-for-driver still shows that the driver implements DRM.
+   dir_foreach(buf, predicate_cardN_connector_unfiltered, dir_foreach_set_true, accumulator, depth);
    Check_Card_Struct * accum = accumulator;
    DBGF(debug, "Finishing with accumlator->has_card_connector_dir = %s", sbool(accum->has_card_connector_dir));
 }

@@ -47,6 +47,22 @@ static void test_cardN_connector(void) {
    CK(predicate_cardN_connector("card") == false);
 }
 
+static bool exclude_card0_dp_1(const char * connector_name) {
+   return strcmp(connector_name, "card0-DP-1") == 0;
+}
+
+// An excluded connector fails predicate_cardN_connector(), but not
+// predicate_cardN_connector_unfiltered().
+static void test_cardN_connector_excluded(void) {
+   set_card_connector_exclusion_func(exclude_card0_dp_1);
+   CK(predicate_cardN_connector("card0-DP-1") == false);
+   CK(predicate_cardN_connector("card0-DP-2") == true);
+   CK(predicate_cardN_connector_unfiltered("card0-DP-1") == true);
+   CK(predicate_cardN_connector_unfiltered("card0") == false);
+   set_card_connector_exclusion_func(NULL);
+   CK(predicate_cardN_connector("card0-DP-1") == true);
+}
+
 static void test_i2c_N(void) {
    CK(predicate_i2c_N("i2c-3") == true);
    CK(predicate_i2c_N("i2c-0") == true);
@@ -81,6 +97,7 @@ int main(int argc, char ** argv) {
 
    test_cardN();
    test_cardN_connector();
+   test_cardN_connector_excluded();
    test_i2c_N();
    test_D_00hh();
    test_fn_comparators();
