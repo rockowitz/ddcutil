@@ -70,8 +70,12 @@ ddci_init(const char *      libopts,
 // if failure simulation is enabled, the fsim_int_injector()
 // function in macro DBGTRC_RET_DDCRC() assigns a (possibly new)
 // value to variable holding the return value.
+//
+// respect_quiesced must match the value passed to API_PROLOGX() by the
+// function, so that the active API call count the prolog incremented is
+// decremented on the precondition failure return.
 
-#define API_PRECOND_W_EPILOG(expr) \
+#define API_PRECOND_W_EPILOG(respect_quiesced, expr) \
    do { \
       if (!(expr)) { \
          DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "Precondition failed: \"%s\" in file %s at line %d",  \
@@ -88,6 +92,7 @@ ddci_init(const char *      libopts,
          trace_api_call_depth--; \
          int result = DDCRC_ARG; \
          DBGTRC_RET_DDCRC(true, DDCA_TRC_ALL, result, "Precondition failure: %s=NULL", (expr)); \
+         if (respect_quiesced) decrement_active_api_calls(__func__); \
          return result;  \
       } \
    } while (0)

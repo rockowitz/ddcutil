@@ -457,7 +457,7 @@ ddca_get_feature_flags_by_vspec(
    API_PROLOGX(debug, NORESPECT_QUIESCE, "");
    DDCA_Status psc = DDCRC_ARG;
    // assert(feature_flags);
-   API_PRECOND_W_EPILOG(feature_flags);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, feature_flags);
    if (vcp_version_is_valid(vspec, /*unknown_ok*/ true)) {
 //    DDCA_Version_Feature_Info * full_info =  get_version_feature_info_by_vspec(
       Display_Feature_Metadata * dfm =  get_version_feature_info_by_vspec_dfm(
@@ -615,7 +615,7 @@ ddca_get_feature_metadata_by_dh(
    API_PROLOGX(debug, RESPECT_QUIESCE,
           "feature_code=0x%02x, ddca_dh=%p->%s, create_default_if_not_found=%s, metadata_loc=%p",
           feature_code, ddca_dh, dh_repr(ddca_dh), sbool(create_default_if_not_found), metadata_loc);
-   API_PRECOND_W_EPILOG(metadata_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, metadata_loc);
    DDCA_Status psc = 0;
    WITH_VALIDATED_DH3(
          ddca_dh, psc,

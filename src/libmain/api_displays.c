@@ -216,7 +216,7 @@ ddca_create_dispno_display_identifier(
    free_thread_error_detail();
    API_PROLOGX(debug, NORESPECT_QUIESCE, "dispno=%d, did_loc=%p", dispno, did_loc);
    // assert(did_loc);
-   API_PRECOND_W_EPILOG(did_loc);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, did_loc);
    DDCA_Status rc = 0;
    Display_Identifier* did = create_dispno_display_identifier(dispno);
    *did_loc = did;
@@ -234,7 +234,7 @@ ddca_create_busno_display_identifier(
    free_thread_error_detail();
    API_PROLOGX(debug, NORESPECT_QUIESCE, "busno=%d, did_loc=%p", busno, did_loc);
    // assert(did_loc);
-   API_PRECOND_W_EPILOG(did_loc);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, did_loc);
    DDCA_Status rc = 0;
    Display_Identifier* did = create_busno_display_identifier(busno);
    *did_loc = did;
@@ -255,7 +255,7 @@ ddca_create_mfg_model_sn_display_identifier(
    API_PROLOGX(debug, NORESPECT_QUIESCE, "mfg_id=|%s|, model_name=|%s|, serial_ascii=|%s|",
                                          mfg_id, model_name, serial_ascii);
    // assert(did_loc);
-   API_PRECOND_W_EPILOG(did_loc);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, did_loc);
    *did_loc = NULL;
    DDCA_Status rc = 0;
 
@@ -294,7 +294,7 @@ ddca_create_edid_display_identifier(
    // assert(did_loc);
    free_thread_error_detail();
    API_PROLOGX(debug, NORESPECT_QUIESCE, "edid=%p, did_loc=%p", edid, did_loc);
-   API_PRECOND_W_EPILOG(did_loc);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, did_loc);
    *did_loc = NULL;
    DDCA_Status rc = 0;
    if (edid == NULL) {
@@ -319,7 +319,7 @@ ddca_create_usb_display_identifier(
    // assert(did_loc);
    free_thread_error_detail();
    API_PROLOGX(debug, NORESPECT_QUIESCE, "bus=%d, device=%d, did_loc=%p", bus, device, did_loc);
-   API_PRECOND_W_EPILOG(did_loc);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, did_loc);
    DDCA_Status rc = 0;
    Display_Identifier* did = create_usb_display_identifier(bus, device);
    *did_loc = did;
@@ -337,7 +337,7 @@ ddca_create_usb_hiddev_display_identifier(
    // assert(did_loc);
    free_thread_error_detail();
    API_PROLOGX(debug, NORESPECT_QUIESCE, "hiddev_devno=%d, did_loc=%p", hiddev_devno, did_loc);
-   API_PRECOND_W_EPILOG(did_loc);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, did_loc);
    DDCA_Status rc = 0;
    Display_Identifier* did = create_usb_hiddev_display_identifier(hiddev_devno);
    *did_loc = did;
@@ -431,7 +431,7 @@ ddca_get_display_ref(
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "did=%p, dref_loc=%p", did, dref_loc);
    assert(library_initialized);
-   API_PRECOND_W_EPILOG(dref_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, dref_loc);
 
   DDCA_Status rc = ddci_get_display_ref(did, dref_loc);
 
@@ -451,7 +451,7 @@ ddca_create_display_ref(
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "did=%p, dref_loc=%p", did, dref_loc);
    assert(library_initialized);
-   API_PRECOND_W_EPILOG(dref_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, dref_loc);
 
    DDCA_Status rc = ddci_get_display_ref(did, dref_loc);
 
@@ -712,7 +712,7 @@ ddca_open_display2(
    API_PROLOGX(debug, RESPECT_QUIESCE,
            "ddca_dref=%d, wait=%s, dh_loc=%p, on thread %d",
            ddca_dref, SBOOL(wait), dh_loc, get_thread_id());
-   API_PRECOND_W_EPILOG(dh_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, dh_loc);
 
    Error_Info * err = ddci_open_display3(ddca_dref,
                              (wait) ? DDC_OPENOPT_WAIT : DDC_OPENOPT_NONE,
@@ -1280,7 +1280,7 @@ ddca_get_display_info(
    // causes return DDCRC_UNINTIALIZED: called after explicit ddca_init()/init2() call failed
    API_PROLOGX(debug, RESPECT_QUIESCE, "ddca_dref=%p, dref0=%s", ddca_dref, dref_reprx_t(dref0));
    // causes return DDCRC_ARG if dinfo_loc == NULL
-   API_PRECOND_W_EPILOG(dinfo_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, dinfo_loc);
    DDCA_Status ddcrc = 0;
 
    // if ddc_validate_display_ref() fails, returns its status code
@@ -1312,7 +1312,7 @@ ddca_get_display_info2(
    // causes return DDCRC_UNINTIALIZED: called after explicit ddca_init()/init2() call failed
    API_PROLOGX(debug, RESPECT_QUIESCE, "ddca_dref=%p, dref0=%s", ddca_dref, dref_reprx_t(dref0));
    // causes return DDCRC_ARG if dinfo_loc == NULL
-   API_PRECOND_W_EPILOG(dinfo_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, dinfo_loc);
    DDCA_Status ddcrc = 0;
 
    // if ddc_validate_display_ref() fails, returns its status code
@@ -1402,7 +1402,7 @@ ddca_get_display_refs(
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "include_invalid_displays=%s",
                                        SBOOL(include_invalid_displays));
-   API_PRECOND_W_EPILOG(drefs_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, drefs_loc);
 
    int dref_ct = 0;
    DDCA_Status ddcrc = 0;
@@ -1471,7 +1471,7 @@ ddca_get_display_info_list2(
    API_PROLOGX(debug, RESPECT_QUIESCE, "");
 
    int filtered_ct = 0;
-   API_PRECOND_W_EPILOG(dlist_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, dlist_loc);
 
    DDCA_Status ddcrc = 0;
    ddc_ensure_displays_detected();

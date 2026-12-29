@@ -57,7 +57,7 @@ ddca_get_capabilities_string(
    bool debug = false;
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "ddca_dh=%s", dh_repr((Display_Handle *) ddca_dh ) );
-   API_PRECOND_W_EPILOG(pcaps_loc);
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, pcaps_loc);
    *pcaps_loc = NULL;
    Error_Info * ddc_excp = NULL;
    DDCA_Status psc = 0;
@@ -144,7 +144,7 @@ ddca_parse_capabilities_string(
    free_thread_error_detail();
    API_PROLOGX(debug, NORESPECT_QUIESCE, "parsed_capabilities_loc=%p, capabilities_string: |%s|",
                      parsed_capabilities_loc, capabilities_string);
-   API_PRECOND_W_EPILOG(parsed_capabilities_loc);
+   API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, parsed_capabilities_loc);
    DDCA_Status ddcrc = DDCRC_BAD_DATA;
    DDCA_Capabilities * result = NULL;
 
@@ -268,7 +268,7 @@ ddca_report_parsed_capabilities_by_dref(
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "Starting. p_caps=%p", //  ddca_dref=%s",
                       p_caps);      // , dref_repr_t((Display_Ref*) ddca_dref));
-   API_PRECOND_W_EPILOG(p_caps);   // no need to check marker, DDCA_CAPABILITIES not opaque
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, p_caps);   // no need to check marker, DDCA_CAPABILITIES not opaque
 
    Display_Ref * dref = NULL;
    // dref may be NULL, but if not it must be valid
@@ -465,7 +465,7 @@ ddca_report_parsed_capabilities_by_dref(
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "Starting. p_caps=%p", //  ddca_dref=%s",
                       p_caps);      // , dref_repr_t((Display_Ref*) ddca_dref));
-   API_PRECOND_W_EPILOG(p_caps);   // no need to check marker, DDCA_CAPABILITIES not opaque
+   API_PRECOND_W_EPILOG(RESPECT_QUIESCE, p_caps);   // no need to check marker, DDCA_CAPABILITIES not opaque
 
    Display_Ref * dref = NULL;
    // dref may be NULL, but if not it must be valid
