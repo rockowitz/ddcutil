@@ -301,6 +301,15 @@ The shared library **libddcutil** is backwardly compatible with those in
 ddcutil 2.2.1 and later. The SONAME is unchanged as libddcutil.so.5. 
 The released library file is libddcutil.so.5.6.3.
 
+#### Shared Library Changes
+
+- Environment variable DDCUTIL_DEBUG_LIBINIT is no longer recognized.  To
+  trace library initialization, pass trace options such as ***--trace***,
+  ***--trcfunc***, or ***--trcapi*** together with ***--libddcutil-trace-file***,
+  either in the libopts argument of **ddca_init2()** or in the [libddcutil]
+  section of the configuration file.  Initialization also writes progress
+  messages to the system log.
+
 #### Shared Library Fixes
 
 - The syslog level specified on **ddca_init2()** was overridden by the 
