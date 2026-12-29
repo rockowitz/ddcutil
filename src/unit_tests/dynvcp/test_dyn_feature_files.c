@@ -205,6 +205,27 @@ static void test_dfr_check_by_dref_enabled(void) {
 }
 
 
+/** A record loaded while user defined features were enabled stays cached on
+ *  the dref, and dfr_if_enabled() hides it once they are disabled.
+ */
+static void test_dfr_if_enabled(void) {
+   bool saved = enable_dynamic_features;
+
+   Display_Ref * dref = create_bus_display_ref(224);
+   Dynamic_Features_Rec dfr = {0};
+   dref->dfr = &dfr;
+
+   enable_dynamic_features = true;
+   CK(dfr_if_enabled(dref) == &dfr);
+   enable_dynamic_features = false;
+   CK(dfr_if_enabled(dref) == NULL);
+   CK(dref->dfr == &dfr);   // still cached, for when they are enabled again
+
+   dref->dfr = NULL;        // not heap allocated
+   enable_dynamic_features = saved;
+}
+
+
 static void test_dfr_check_by_dh(void) {
    bool saved = enable_dynamic_features;
    enable_dynamic_features = true;
@@ -243,6 +264,7 @@ int main(int argc, char ** argv) {
    test_dfr_load_by_mmk_disabled();
    test_dfr_check_by_dref_disabled();
    test_dfr_check_by_dref_enabled();
+   test_dfr_if_enabled();
    test_dfr_check_by_dh();
 
    printf("\n%s: %d checks, %d passed, %d failed\n",

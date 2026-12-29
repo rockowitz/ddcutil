@@ -30,6 +30,8 @@
 #include "usb/usb_vcp.h"
 #endif
 
+#include "dynvcp/dyn_feature_files.h"
+
 #include "ddc/ddc_open_close.h"
 #include "ddc/ddc_packet_io.h"
 #include "ddc/ddc_vcp.h"
@@ -161,7 +163,8 @@ DDCA_MCCS_Version_Spec get_overriding_vcp_version(
       DBGMSF(debug, "Using dref->vcp_version_cmdline = %s", format_vspec(result));
    }
 
-   else if (dref->dfr && vcp_version_is_valid(dref->dfr->vspec, /* allow_unknown */ false)) {
+   else if (dfr_if_enabled(dref) &&
+            vcp_version_is_valid(dref->dfr->vspec, /* allow_unknown */ false)) {
       result = dref->dfr->vspec;
       DBGMSF(debug, "Using dref->dfr->vspec = %s", format_vspec_verbose(result));
    }

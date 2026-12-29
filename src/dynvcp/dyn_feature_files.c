@@ -363,6 +363,21 @@ dfr_check_by_dref(
 }
 
 
+/** Returns the user defined feature record cached for a display, if user
+ *  defined features are enabled.
+ *
+ *  A record loaded while they were enabled stays in dref->dfr after they
+ *  are disabled, and must then not be used.
+ *
+ *  @param  dref  display reference
+ *  @return dref->dfr if global variable enable_dynamic_features is true,
+ *          NULL otherwise
+ */
+Dynamic_Features_Rec * dfr_if_enabled(Display_Ref * dref) {
+   return (enable_dynamic_features) ? dref->dfr : NULL;
+}
+
+
 Error_Info *
 dfr_check_by_dh(
       Display_Handle * dh)

@@ -322,7 +322,7 @@ dyn_get_feature_metadata_by_dref(
    Display_Feature_Metadata * result =
          dyn_get_feature_metadata_by_dfr_and_vspec_dfm(
                feature_code,
-               (check_udf && dref) ? dref->dfr : NULL,
+               (check_udf && dref) ? dfr_if_enabled(dref) : NULL,
                vspec,
                with_default);
    if (result)
@@ -363,7 +363,7 @@ dyn_get_feature_metadata_by_dh(
    // Display_Feature_Metadata * result = dyn_get_feature_metadata_by_dref_dfm(id, dh->dref, with_default);
    Display_Feature_Metadata * result =
          dyn_get_feature_metadata_by_dfr_and_vspec_dfm(id,
-                                                       (check_udf) ? dh->dref->dfr : NULL,
+                                                       (check_udf) ? dfr_if_enabled(dh->dref) : NULL,
                                                        vspec,
                                                        with_default);
    if (result)
@@ -504,8 +504,9 @@ dyn_get_feature_name(
    char * result = NULL;
    if (dref) {
       DBGMSF(debug, "dref->dfr=%s", dfr_repr_t(dref->dfr));
-      if (dref->dfr) {
-         Dyn_Feature_Metadata * dfr_metadata = dyn_get_dynamic_feature_metadata(dref->dfr, feature_code);
+      Dynamic_Features_Rec * dfr = dfr_if_enabled(dref);
+      if (dfr) {
+         Dyn_Feature_Metadata * dfr_metadata = dyn_get_dynamic_feature_metadata(dfr, feature_code);
          if (dfr_metadata)
             result = dfr_metadata->feature_name;
       }

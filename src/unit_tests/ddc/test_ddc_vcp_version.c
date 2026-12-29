@@ -38,6 +38,7 @@
 #include "base/vcp_version.h"
 
 #include "ddc/ddc_vcp_version.h"
+#include "dynvcp/dyn_feature_files.h"
 #include "ddc/ddc_open_close.h"
 
 static int total = 0;
@@ -63,15 +64,21 @@ static void test_get_overriding_vcp_version(void) {
    // neither cmdline override nor dfr set
    CK_VSPEC(get_overriding_vcp_version(dref), DDCA_VSPEC_UNQUERIED);
 
-   // dynamic feature record override
+   // dynamic feature record override, used only while user defined
+   // features are enabled
    Dynamic_Features_Rec dfr = {0};
    dfr.vspec = DDCA_VSPEC_V30;
    dref->dfr = &dfr;
+   bool saved_udf = enable_dynamic_features;
+   enable_dynamic_features = false;
+   CK_VSPEC(get_overriding_vcp_version(dref), DDCA_VSPEC_UNQUERIED);
+   enable_dynamic_features = true;
    CK_VSPEC(get_overriding_vcp_version(dref), DDCA_VSPEC_V30);
 
    // command line override takes precedence over dfr
    dref->vcp_version_cmdline = DDCA_VSPEC_V21;
    CK_VSPEC(get_overriding_vcp_version(dref), DDCA_VSPEC_V21);
+   enable_dynamic_features = saved_udf;
 
    // free_display_ref() is a no-op except for DREF_TRANSIENT refs (which
    // this isn't); calling it anyway documents correct API usage, but these

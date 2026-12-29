@@ -328,7 +328,7 @@ dyn_report_one_cap_feature(
    Dyn_Feature_Metadata* dfr_metadata = NULL;
    if (dref) {
       assert(dref->dfr);  // will be dummy if no dfr read
-      dfr_metadata = dyn_get_dynamic_feature_metadata(dref->dfr, vfr->feature_id);
+      dfr_metadata = dyn_get_dynamic_feature_metadata(dfr_if_enabled(dref), vfr->feature_id);
    }
    if (dfr_metadata) {
       rpt_vstring(d0, "Feature: %02X (UDF:%s)",

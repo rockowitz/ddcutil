@@ -18,6 +18,7 @@
 
 #include "vcp/vcp_feature_codes.h"
 
+#include "dynvcp/dyn_feature_files.h"
 #include "dynvcp/vcp_feature_set.h"
 
 #include "dynvcp/dyn_feature_set.h"
@@ -484,12 +485,14 @@ dyn_create_feature_set(
     if (subset_id == VCP_SUBSET_UDF) {  // all user defined features
        DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "VCP_SUBSET_UDF path");
 
-       if ( (feature_set_flags&FSF_CHECK_UDF) && dref && dref->dfr) {
+       Dynamic_Features_Rec * dfr =
+             ((feature_set_flags&FSF_CHECK_UDF) && dref) ? dfr_if_enabled(dref) : NULL;
+       if (dfr) {
           DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,"dref->dfr is set");
           GHashTableIter iter;
           gpointer hash_key;
           gpointer hash_value;
-          g_hash_table_iter_init(&iter, dref->dfr->features);
+          g_hash_table_iter_init(&iter, dfr->features);
           bool found = g_hash_table_iter_next(&iter, &hash_key, &hash_value);
           while (found) {
              Dyn_Feature_Metadata * feature_metadata = hash_value;
@@ -759,9 +762,10 @@ dyn_create_single_feature_set_by_hexid2(
    result->subset = VCP_SUBSET_SINGLE_FEATURE;
    result->members_dfm = g_ptr_array_new();
    Display_Feature_Metadata *  dfm = NULL;
-   if (dref->dfr) {
+   Dynamic_Features_Rec * dfr = dfr_if_enabled(dref);
+   if (dfr) {
       Dyn_Feature_Metadata * feature_metadata  =
-         dyn_get_dynamic_feature_metadata(dref->dfr, feature_code);
+         dyn_get_dynamic_feature_metadata(dfr, feature_code);
       if (feature_metadata) {
          dfm = dyn_create_dynamic_feature_from_dfr_metadata(feature_metadata);
       }
