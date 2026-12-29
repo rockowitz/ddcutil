@@ -276,6 +276,10 @@ minor bug fixes for specific situations.
   already were.
 - Assertion failure, instead of an error message, if querying a USB connected
   monitor's HID field information failed (ioctl HIDIOCGFIELDINFO).
+- Traced function stack errors when function find_drm_connector_name_by_busno()
+  was executed with the traced function stack enabled.
+- Command **environment --verbose** printed no "None" under "Display connectors reported
+  by /sys:" when /sys/class/drm had no connectors.
 
 ### Shared Library
 
