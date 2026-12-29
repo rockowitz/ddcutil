@@ -549,7 +549,7 @@ ddca_dbgrpt_display_ref(
    // than cast directly to Display_Ref*.
    Display_Ref * dref = dref_from_published_ddca_dref(ddca_dref);
    if (dref && memcmp(dref->marker, DISPLAY_REF_MARKER, 4) == 0) {
-      rpt_vstring(depth, "DDCA_Display_Ref at %p:", dref);
+      rpt_vstring(depth, "DDCA_Display_Ref %p -> Display_Ref at %p:", ddca_dref, dref);
       dbgrpt_display_ref(dref, true, depth+1);
    }
    else {
