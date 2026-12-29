@@ -212,7 +212,7 @@ void dbgrpt_basic_drm_connector(Sys_Basic_Drm_Connector * connector, int depth) 
    rpt_vstring(depth+1, "connector_name:  %s", connector->connector_name);
    rpt_vstring(depth+1, "connector_id:    %d", connector->connector_id);
    rpt_vstring(depth+1, "i2c_busno:       %d", connector->i2c_busno);
-   rpt_vstring(depth+1, "base_busno:      %d", connector->ddc_i2c_dev_i2c_busno);
+   rpt_vstring(depth+1, "ddc_i2c_busno:   %d", connector->ddc_i2c_dev_i2c_busno);
    // Reported as bytes rather than as a parsed summary: the summary helpers
    // live in the i2c layer, which sysfs must not depend on.
    if (connector->edid_bytes)
