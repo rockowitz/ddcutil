@@ -157,8 +157,9 @@ minor bug fixes for specific situations.
     value.  Previously parsing stopped and the rest of the string was ignored.
   - A repeated cmds, vcp, model, or mccs_ver segment is reported.  The later
     segment replaces the earlier one.
-  - An invalid feature code is reported once, with the entire token, and a
-    value list without a feature code is reported as such.
+  - An invalid feature code is reported, and a value list without a feature
+    code is reported as such.  Feature codes run together after an invalid
+    code are still parsed.
   - Fixed a segfault when whitespace preceded the closing parenthesis of the
     capabilities string, e.g. "(prot(monitor)vcp(10 12) )".
 - Performance
