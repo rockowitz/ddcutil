@@ -338,6 +338,10 @@ The released library file is libddcutil.so.5.6.3.
   decremented.  Thereafter every **ddca_redetect_displays()**, and every
   redetection by display change detection, waited 3 seconds for the
   nonexistent call to complete and logged "Error quiescing libddcutil API".
+- With option ***--profile-api***, after an API function returned DDCRC_ARG
+  because a required pointer argument was NULL, later API calls on the same
+  thread were omitted from the profile until that function was called again,
+  and that call was charged the elapsed time.
 
 ### Building
 
