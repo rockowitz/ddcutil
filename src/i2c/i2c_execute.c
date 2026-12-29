@@ -142,7 +142,7 @@ i2c_set_addr(int fd, int addr) {
 
    if (result == -EBUSY) {
       char msgbuf[80];
-      g_snprintf(msgbuf, 60, "set_addr(%s,%s,0x%02x) failed, error = EBUSY",
+      g_snprintf(msgbuf, sizeof(msgbuf), "set_addr(%s,%s,0x%02x) failed, error = EBUSY",
                              filename_for_fd_t(fd),
                              (op == I2C_SLAVE) ? "I2C_SLAVE" : "I2C_SLAVE_FORCE",
                              addr);
@@ -508,7 +508,7 @@ i2c_ioctl_writer(
 Status_Errno_DDC
 i2c_ioctl_write_x30(int fd) {
    bool debug = false;
-   DBGTRC_STARTING(debug, TRACE_GROUP, "fh=%d, filename=%s,", fd, filename_for_fd_t(fd));
+   DBGTRC_STARTING(debug, TRACE_GROUP, "fh=%d, filename=%s", fd, filename_for_fd_t(fd));
 
    Byte byte_to_write = 0x00;
 
@@ -673,6 +673,7 @@ void init_i2c_execute() {
    RTTI_ADD_FUNC(i2c_ioctl_reader);
    RTTI_ADD_FUNC(i2c_ioctl_reader1);
    RTTI_ADD_FUNC(i2c_ioctl_writer);
+   RTTI_ADD_FUNC(i2c_ioctl_write_x30);
    RTTI_ADD_FUNC(i2c_fileio_reader);
    RTTI_ADD_FUNC(i2c_fileio_writer);
 }
