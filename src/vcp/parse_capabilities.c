@@ -425,15 +425,15 @@ parse_vcp_segment(
       DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Found: Feature code subsegment: %.*s", code_len, st);
       bool feature_code_ok = false;
       if (code_len >= 2) {
-         // cur_feature_id = hhc_to_byte(st);   // what if invalid hex?
-         feature_code_ok = hhc_to_byte_in_buf(st, &cur_feature_id);
          // If code_len > 2, feature codes not separated by blanks.  Take just the
-         // first 2 characters.  If they are not valid hex, the entire token is
-         // reported as a single invalid code.
-         if (feature_code_ok && code_len > 2) {
+         // first 2 characters, whether or not they are valid hex, so that the
+         // features following an invalid code are still parsed.
+         if (code_len > 2) {
             pos = st + 2;
             code_len = 2;
          }
+         // cur_feature_id = hhc_to_byte(st);   // what if invalid hex?
+         feature_code_ok = hhc_to_byte_in_buf(st, &cur_feature_id);
          if (feature_code_ok) {
             valid_feature = true;
             value_start = NULL;

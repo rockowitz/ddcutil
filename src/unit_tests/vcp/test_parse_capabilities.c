@@ -774,25 +774,43 @@ static void test_empty_segments(void) {
 
 
 static void test_invalid_feature_code_token(void) {
-   // Invalid token longer than 2 characters gives one message, its value list is skipped
+   // A token longer than 2 characters is split after 2 characters whether or
+   // not they are valid, each invalid part getting a message.  The value list
+   // of the last part, an invalid code, is skipped.
    Parsed_Capabilities * pcaps = parse_capabilities_string("(vcp(GGG(01) 10))");
    CK(pcaps != NULL);
    if (pcaps) {
       CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
-      CK_INT(pcaps->messages->len, 1);
-      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Feature GGG (Invalid code)");
+      CK_INT(pcaps->messages->len, 2);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Feature GG (Invalid code)");
+      CK_STR(g_ptr_array_index(pcaps->messages, 1), "Feature G (Invalid code)");
       CK_INT(pcaps->vcp_features->len, 1);
       ck_feature_no_values(pcaps, 0x10);
       free_parsed_capabilities(pcaps);
    }
 
-   // Valid codes run together are still split; invalid start reports the whole token
-   pcaps = parse_capabilities_string("(vcp(1020 1G0 30))");
+   // A valid feature run together after an invalid code is still parsed,
+   // with its value list
+   pcaps = parse_capabilities_string("(vcp(0G14(05 06) 16))");
    CK(pcaps != NULL);
    if (pcaps) {
       CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
       CK_INT(pcaps->messages->len, 1);
-      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Feature 1G0 (Invalid code)");
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Feature 0G (Invalid code)");
+      CK_INT(pcaps->vcp_features->len, 2);
+      ck_feature_values(pcaps, 0x14, "05 06");
+      ck_feature_no_values(pcaps, 0x16);
+      free_parsed_capabilities(pcaps);
+   }
+
+   // Valid codes run together are still split
+   pcaps = parse_capabilities_string("(vcp(1020 1G0 30))");
+   CK(pcaps != NULL);
+   if (pcaps) {
+      CK_INT(pcaps->caps_validity, CAPABILITIES_USABLE);
+      CK_INT(pcaps->messages->len, 2);
+      CK_STR(g_ptr_array_index(pcaps->messages, 0), "Feature 1G (Invalid code)");
+      CK_STR(g_ptr_array_index(pcaps->messages, 1), "Feature 0 (Invalid code)");
       CK_INT(pcaps->vcp_features->len, 3);
       ck_feature_no_values(pcaps, 0x10);
       ck_feature_no_values(pcaps, 0x20);
