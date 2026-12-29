@@ -80,8 +80,8 @@ usb_open_hiddev_device(
       Call_Options calloptions)
 {
    bool debug = false;
-   DBGTRC(debug, TRACE_GROUP, "hiddev_devname=%s, calloptions=0x%02x (%s)",
-                 hiddev_devname, calloptions, interpret_call_options_t(calloptions) );
+   DBGTRC_STARTING(debug, TRACE_GROUP, "hiddev_devname=%s, calloptions=0x%02x (%s)",
+                          hiddev_devname, calloptions, interpret_call_options_t(calloptions) );
 
    int  file;
    int mode = (calloptions & CALLOPT_RDONLY) ? O_RDONLY : O_RDWR;
@@ -101,10 +101,8 @@ usb_open_hiddev_device(
          f0printf(ferr(), "Open failed for %s: errno=%s\n", hiddev_devname, linux_errno_desc(errsv));
       file = -errsv;
    }
-   DBGMSF(debug, "open() finished, file=%d", file);
 
-
-   DBGTRC(debug, TRACE_GROUP, "Returning file descriptor: %d", file);
+   DBGTRC_DONE(debug, TRACE_GROUP, "Returning file descriptor: %d", file);
    return file;
 }
 
@@ -173,11 +171,11 @@ hiddev_get_device_info(
       if ( (calloptions & CALLOPT_ERR_MSG) || debug)
          REPORT_IOCTL_ERROR("HIDIOCGDEVINFO", errsv);
       rc = -errsv;
-  }
+   }
 
-  assert(rc <= 0);
-  DBGTRC(debug, TRACE_GROUP, "Done.     Returning: %s", psc_desc(rc));
-  return rc;
+   assert(rc <= 0);
+   DBGTRC(debug, TRACE_GROUP, "Done.     Returning: %s", psc_desc(rc));
+   return rc;
 }
 
 
@@ -186,15 +184,15 @@ hiddev_get_report_info(int fd, struct hiddev_report_info * rinfo, Byte calloptio
 {
    assert(rinfo);
 
+   // Returns -1 for any failure, as callers expect.  EINVAL means no more reports.
    int rc = ioctl(fd, HIDIOCGREPORTINFO, rinfo);
-   if (rc < -1) {     // -1 means no more reports
+   if (rc < 0) {
       int errsv = errno;
-      if (calloptions & CALLOPT_ERR_MSG)
+      if (errsv != EINVAL && (calloptions & CALLOPT_ERR_MSG))
          REPORT_IOCTL_ERROR("HIDIOCGREPORTINFO", errsv);
-      rc = -errsv;
-  }
+   }
 
-  return rc;
+   return rc;
 }
 
 
@@ -204,10 +202,10 @@ hiddev_get_field_info(int fd, struct hiddev_field_info * finfo, Byte calloptions
    int saved_field_index = finfo->field_index;
    int rc = ioctl(fd, HIDIOCGFIELDINFO, finfo);
    if (rc != 0) {
-      int errsv = -errno;
+      int errsv = errno;
       if (calloptions & CALLOPT_ERR_MSG)
          REPORT_IOCTL_ERROR("HIDIOCGFIELDINFO", errsv);
-      rc = errsv;
+      rc = -errsv;
    }
    else {
       if (finfo->field_index != saved_field_index && (calloptions & CALLOPT_WARN_FINDEX)) {
@@ -309,10 +307,12 @@ void
 usb_ignore_vid_pid_values(uint8_t ignored_ct, Vid_Pid_Value* ignored) {
    bool debug = false;
    ignored_vid_pid_ct = ignored_ct;
+   free(ignored_vid_pids);      // in case of repeated call
+   ignored_vid_pids = NULL;
    // explicitly handle ignored==NULL case to avoid coverity warning
    if (ignored_ct > 0) {
-      ignored_vid_pids = calloc(ignored_ct, sizeof(uint32_t));
-      memcpy(ignored_vid_pids, ignored, ignored_ct*sizeof(uint32_t));
+      ignored_vid_pids = calloc(ignored_ct, sizeof(Vid_Pid_Value));
+      memcpy(ignored_vid_pids, ignored, ignored_ct*sizeof(Vid_Pid_Value));
    }
    if (debug || IS_TRACING()) {
       DBGMSG("ignored_vid_pid_ct = %d", ignored_vid_pid_ct);
