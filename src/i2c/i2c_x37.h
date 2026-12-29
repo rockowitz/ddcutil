@@ -28,7 +28,9 @@ Status_Errno_DDC i2c_check_x37_old(int fd, char * driver);
 int  probe_i2c_quick(int fd, Byte addr, bool write, int size);  // I2C_SMBUS_QUICK or I2C_SMBUS_BYTE
 
 // Report how a bus responds to each way of probing an address.
+#ifdef EXPLORATORY
 void explore_smbus_quick( int fd);
+#endif
 void explore_smbus_probes(int fd, char * driver);
 
 void init_i2c_x37();
