@@ -1130,10 +1130,12 @@ ddca_report_display_info_list(
    API_PROLOG_NO_DISPLAY_IO(debug, "");
    DBGMSF(debug, "Starting.  dlist=%p, depth=%d", dlist, depth);
 
-   int d1 = depth+1;
-   rpt_vstring(depth, "Found %d displays", dlist->ct);
-   for (int ndx=0; ndx<dlist->ct; ndx++) {
-      ddci_report_display_info(&dlist->info[ndx], d1);
+   if (dlist) {
+      int d1 = depth+1;
+      rpt_vstring(depth, "Found %d displays", dlist->ct);
+      for (int ndx=0; ndx<dlist->ct; ndx++) {
+         ddci_report_display_info(&dlist->info[ndx], d1);
+      }
    }
    API_EPILOG_NO_RETURN(debug, false, "");
 }
