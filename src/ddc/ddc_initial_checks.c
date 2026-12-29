@@ -311,7 +311,8 @@ check_supported_feature(Display_Handle *      dh,
       ddc_excp = ERRINFO_NEW(DDCRC_DISCONNECTED, "");
       goto bye;
    }
-   I2C_Bus_Info * businfo = dref->detail;
+   // dref->detail is an I2C_Bus_Info only for an I2C display
+   int busno = (DREF_IO_MODE(dref) == DDCA_IO_I2C) ? ((I2C_Bus_Info *) dref->detail)->busno : -1;
 
    DDCA_Sleep_Multiplier initial_multiplier = pdd_get_adjusted_sleep_multiplier(pdd);
    Parsed_Nontable_Vcp_Response* parsed_response_loc = NULL;
@@ -327,7 +328,7 @@ check_supported_feature(Display_Handle *      dh,
    }
 
 #ifdef TESTING
-   if (businfo->busno == 6) {
+   if (busno == 6) {
       ddc_excp = ERRINFO_NEW(DDCRC_BAD_DATA, "Dummy error");
       DBGMSG("Setting dummy ddc_excp(DDCRC_BAD_DATA)");
    }
@@ -336,7 +337,7 @@ check_supported_feature(Display_Handle *      dh,
    if (ddc_excp) {
       DUAL_MSGXV(debug, DDCA_SYSLOG_NOTICE, TRACE_GROUP,
             "busno=%d, sleep-multiplier = %5.2f. Testing for supported feature 0x%02x returned %s",
-                        businfo->busno,
+                        busno,
                         pdd_get_adjusted_sleep_multiplier(pdd),
                         feature_code,
                         errinfo_summary(ddc_excp));
@@ -375,7 +376,7 @@ check_supported_feature(Display_Handle *      dh,
                DUAL_MSGXV(debug, (ddc_excp) ? DDCA_SYSLOG_ERROR : DDCA_SYSLOG_NOTICE, TRACE_GROUP,
                      "busno=%d, sleep-multiplier=%5.2f."
                      " Retesting for supported feature 0x%02x returned %s",
-                     businfo->busno,
+                     busno,
                      pdd_get_adjusted_sleep_multiplier(pdd),
                      feature_code,
                      dref->communication_error_summary);
@@ -455,15 +456,17 @@ ddc_initial_checks_by_dh(Display_Handle * dh, bool newly_added) {
 
    bool saved_dynamic_sleep_active = pdd_is_dynamic_sleep_active(pdd);
 
-   if (!(dref->flags & DREF_DDC_COMMUNICATION_CHECKED && DREF_IO_MODE(dref) == DDCA_IO_I2C)) {
-      I2C_Bus_Info * businfo = dref->detail;
+   if (!(dref->flags & DREF_DDC_COMMUNICATION_CHECKED)) {
+      // dref->detail is an I2C_Bus_Info only for an I2C display.  A USB display
+      // skips the I2C specific checks but is still tested with feature x10.
+      I2C_Bus_Info * businfo = (DREF_IO_MODE(dref) == DDCA_IO_I2C) ? dref->detail : NULL;
       // assert(businfo->flags & I2C_BUS_DRM_CONNECTOR_CHECKED);
-      assert(businfo->drm_connector_found_by != DRM_CONNECTOR_NOT_CHECKED);
+      assert(!businfo || businfo->drm_connector_found_by != DRM_CONNECTOR_NOT_CHECKED);
       // if (!(businfo->flags & I2C_BUS_DRM_CONNECTOR_CHECKED)) {
       //    i2c_check_businfo_connector(businfo);
       // }
 
-      if (businfo->drm_connector_name && IS_DBGTRC(debug, DDCA_TRC_NONE)) {
+      if (businfo && businfo->drm_connector_name && IS_DBGTRC(debug, DDCA_TRC_NONE)) {
          POSSIBLY_WRITE_DETECT_TO_STATUS_BY_CONNECTOR_NAME(businfo->drm_connector_name);
 
          // The attribute values are needed only for this report, so we read
@@ -480,14 +483,14 @@ ddc_initial_checks_by_dh(Display_Handle * dh, bool newly_added) {
          // RPT_ATTR_EDID(depth, NULL, "/sys/class/drm",businfo->drm_connector_name, "edid");
       }
 
-      if (monitor_state_tests)
+      if (businfo && monitor_state_tests)
          explore_monitor_state(dh);
 
-      if (businfo->flags & I2C_BUS_LVDS_OR_EDP) {
+      if (businfo && (businfo->flags & I2C_BUS_LVDS_OR_EDP)) {
          DBGTRC(debug, TRACE_GROUP, "Laptop display definitely detected, not checking feature x10");
          dref->flags |= DREF_DDC_COMMUNICATION_CHECKED;
       }
-      else if (!(businfo->flags & I2C_BUS_ADDR_X37)) {
+      else if (businfo && !(businfo->flags & I2C_BUS_ADDR_X37)) {
          DBGTRC(debug, TRACE_GROUP, "Slave address x37 not responsive, not checking feature x10");
          dref->flags |= DREF_DDC_COMMUNICATION_CHECKED;
       }
