@@ -91,7 +91,8 @@ ddci_init(const char *      libopts,
             abort();  \
          trace_api_call_depth--; \
          int result = DDCRC_ARG; \
-         DBGTRC_RET_DDCRC(true, DDCA_TRC_ALL, result, "Precondition failure: %s=NULL", (expr)); \
+         DBGTRC_RET_DDCRC(true, DDCA_TRC_ALL, result, "Precondition failure: %s=NULL", #expr); \
+         if (ptd_api_profiling_enabled) ptd_profile_function_end(__func__); \
          if (respect_quiesced) decrement_active_api_calls(__func__); \
          return result;  \
       } \
