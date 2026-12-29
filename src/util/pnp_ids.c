@@ -2357,6 +2357,8 @@ static void load_pnp_ids_from_hwdata_file() {
          DBGF(debug, "file_getlines_errinfo() for %s returned %d", pnp_ids_fn, err->status_code);
          SIMPLE_STD_FUNC_SYSLOG(LOG_ERR, "file_getlines_errinfo() for %s returned %d",
                                 pnp_ids_fn, err->status_code);
+         errinfo_free(err);
+         g_ptr_array_free(lines, true);
          pnp_ids_fn = NULL;
       }
       else {
