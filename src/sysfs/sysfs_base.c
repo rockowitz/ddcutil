@@ -982,6 +982,7 @@ void init_i2c_sysfs_base() {
    RTTI_ADD_FUNC(check_sysfs_reliability);
 
    RTTI_ADD_FUNC(is_sysfs_reliable_for_connector);
+   RTTI_ADD_FUNC(sysfs_connector_reports_disconnected);
    RTTI_ADD_FUNC(is_sysfs_reliable_for_driver);
    RTTI_ADD_FUNC(is_sysfs_reliable);
 
