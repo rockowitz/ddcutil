@@ -425,6 +425,7 @@ ddc_classify_write_read_error(
       case DDCRC_NULL_RESPONSE:
          {
             bool null_handled = false;
+            int  null_ctr_on_entry = ddcrc_null_response_ctr;
             if (dh->testing_unsupported_feature_active) {
                // DREF_DDC_USES_NULL_RESPONSE_FOR_UNSUPPORTED
                // => testing already performed
@@ -459,7 +460,9 @@ ddc_classify_write_read_error(
                }
             }
 
-            if (!null_handled) {
+            // Count each Null Response once.  A branch above may already have
+            // counted it without handling it.
+            if (ddcrc_null_response_ctr == null_ctr_on_entry) {
                   // just one bad response out of several
                ddcrc_null_response_ctr++;
             }
@@ -795,7 +798,8 @@ ddc_write_read_with_retry(
                "Converting DDCRC_ALL_RESPONSES_NULL to DDCRC_DETERMINED_UNSUPPORTED");
          psc = DDCRC_DETERMINED_UNSUPPORTED;
       }
-      else if (ddcrc_null_response_ctr > ddcrc_null_response_max) {
+      else if (psc == DDCRC_NULL_RESPONSE &&
+               ddcrc_null_response_ctr > ddcrc_null_response_max) {
          psc = DDCRC_ALL_RESPONSES_NULL;
       }
 
