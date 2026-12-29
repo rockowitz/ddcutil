@@ -1289,7 +1289,7 @@ char * dref_reprx_t(Display_Ref * dref) {
 
    char * buf = get_thread_fixed_buffer(&dref_repr_key, 100);
    if (dref)
-      g_snprintf(buf, 200, "Display_Ref[%s%d:%s @%p]",
+      g_snprintf(buf, 100, "Display_Ref[%s%d:%s @%p]",
             (dref->disconnected) ? "Disconnected: " : "",
             dref->dref_id,
             dpath_short_name_t(&dref->io_path),
