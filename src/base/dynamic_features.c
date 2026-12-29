@@ -34,6 +34,9 @@
 
 static DDCA_Trace_Group TRACE_GROUP = DDCA_TRC_UDF;
 
+// global variable
+bool enable_dynamic_features = false;   // user defined features enabled
+
 //
 // Generic functions that probably belong elsewhere
 //

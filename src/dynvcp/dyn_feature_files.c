@@ -42,8 +42,6 @@
 // Default trace class for this file
 static DDCA_Trace_Group TRACE_GROUP = DDCA_TRC_UDF;
 
-// global variable
-bool enable_dynamic_features = false;
 
 
 // for now, just use an array of pointers to DDCA_Feature_Metadata
@@ -360,21 +358,6 @@ dfr_check_by_dref(
 
    DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, errs, "dref->drf=%p", dref->dfr);
    return errs;
-}
-
-
-/** Returns the user defined feature record cached for a display, if user
- *  defined features are enabled.
- *
- *  A record loaded while they were enabled stays in dref->dfr after they
- *  are disabled, and must then not be used.
- *
- *  @param  dref  display reference
- *  @return dref->dfr if global variable enable_dynamic_features is true,
- *          NULL otherwise
- */
-Dynamic_Features_Rec * dfr_if_enabled(Display_Ref * dref) {
-   return (enable_dynamic_features) ? dref->dfr : NULL;
 }
 
 

@@ -260,6 +260,7 @@ void          dref_unlock(Display_Ref * dref);
 bool          dref_eq(Display_Ref* this, Display_Ref* that);
 
 const char *  dref_get_i2c_driver(Display_Ref* dref);
+Dynamic_Features_Rec * dfr_if_enabled(Display_Ref * dref);
 
 #ifdef UNUSED
 bool dref_set_alive(Display_Ref * dref, bool alive);

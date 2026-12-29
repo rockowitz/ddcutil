@@ -30,8 +30,6 @@
 #include "usb/usb_vcp.h"
 #endif
 
-#include "dynvcp/dyn_feature_files.h"
-
 #include "ddc/ddc_open_close.h"
 #include "ddc/ddc_packet_io.h"
 #include "ddc/ddc_vcp.h"
