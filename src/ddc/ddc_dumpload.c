@@ -183,10 +183,12 @@ create_dumpload_data_from_g_ptr_array(
                bool ok = str_to_int(s1, &ival, 10);
                if (ok && ival >= 0 && ival <= 65535)
                   data->product_code = (uint16_t) ival;
+               else {
+                  ADD_DATA_ERROR("Invalid PRODUCT_CODE");
 #ifndef NDEBUG
-               else
                   valid_data = false;
 #endif
+               }
             }
             else if (streq(s0, "EDID") || streq(s0, "EDIDSTR")) {
                STRLCPY(data->edidstr, s1, sizeof(data->edidstr));
@@ -486,9 +488,19 @@ loadvcp_by_dumpload_data(
       dsel->model_name = strdup(pdata->model);
       dsel->serial_ascii = strdup(pdata->serial_ascii);
       // rpt_str( "edid",         NULL, pdata->edidstr,      2);
-      int bytect =  hhs_to_byte_array(pdata->edidstr, &dsel->edidbytes);
-      assert(bytect == 128);
-      dsel->edidbytect = bytect;
+      // Without an EDID line the display is selected by mfg_id, model and
+      // serial number alone.
+      if (strlen(pdata->edidstr) > 0) {
+         int bytect =  hhs_to_byte_array(pdata->edidstr, &dsel->edidbytes);
+         if (bytect != 128) {
+            const char * msg = "Invalid EDID in input.  Must be 256 hex characters.";
+            DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "%s", msg);
+            ddc_excp = ERRINFO_NEW(DDCRC_BAD_DATA, "%s", msg);
+            dsel_free(dsel);
+            goto bye;
+         }
+         dsel->edidbytect = bytect;
+      }
 
       Display_Ref * dref = ddc_find_display_ref_by_selector(dsel);
       dsel_free(dsel);
@@ -806,8 +818,10 @@ dumpvcp_as_dumpload_data(
       dumped_data->vcp_value_ct = vcp_value_set_size(vset);
    }
 
-   if (psc != 0 && dumped_data)
+   if (psc != 0 && dumped_data) {
+      free_vcp_value_set(vset);   // not attached to dumped_data on failure
       free(dumped_data);
+   }
    else
       *dumpload_data_loc = dumped_data;
 
