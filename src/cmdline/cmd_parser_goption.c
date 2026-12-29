@@ -716,6 +716,7 @@ static bool parse_setvcp_args(Parsed_Cmd * parsed_cmd, GPtrArray* errmsgs) {
          if (argpos >= parsed_cmd->argct) {
             EMIT_PARSER_ERROR(errmsgs,  "Missing feature value");
             parsing_ok = false;
+            free(arg_uc);
             break;
          }
       }
@@ -916,7 +917,7 @@ parse_command(
 #define DEFAULT_EXPL(_enable_expl_var, _disable_expl_var, _default_value, _base_explanation) \
    if (_default_value) { \
       _enable_expl_var  = _base_explanation" (default)"; \
-      _disable_expl_var = "do not"_base_explanation; \
+      _disable_expl_var = "do not "_base_explanation; \
    } \
    else { \
       _enable_expl_var  = _base_explanation; \
@@ -1383,11 +1384,11 @@ parse_command(
                                G_OPTION_ARG_NONE, &enable_usb_flag,  disable_usb_expl, NULL},
       {"nousb",      '\0', G_OPTION_FLAG_HIDDEN | G_OPTION_FLAG_REVERSE,
                                G_OPTION_ARG_NONE, &enable_usb_flag,  disable_usb_expl, NULL},
-      {"edp-ambiguous", '\0', G_OPTION_FLAG_HIDDEN | G_OPTION_FLAG_REVERSE,
-                               G_OPTION_ARG_NONE, &edp_always_laptop_flag,  "DRM connector name eDP not always laptop display", NULL},
       {"ignore-usb-vid-pid", '\0', 0, G_OPTION_ARG_STRING_ARRAY, &ignored_vid_pid, "USB device to ignore","vid:pid" },
       {"ignore-hiddev", '\0', 0, G_OPTION_ARG_CALLBACK, ignored_hiddev_arg_func,  "USB device to ignore", "hiddev number"},
 #endif
+      {"edp-ambiguous", '\0', G_OPTION_FLAG_HIDDEN | G_OPTION_FLAG_REVERSE,
+                               G_OPTION_ARG_NONE, &edp_always_laptop_flag,  "DRM connector name eDP not always laptop display", NULL},
       {"ignore-bus",    '\0', 0, G_OPTION_ARG_CALLBACK, ignored_busno_arg_func,  "I2C bus to ignore", "bus number"},
       {"ignore-driver", '\0', 0, G_OPTION_ARG_STRING_ARRAY, &parsed_cmd->ignored_drivers, "Ignore I2C buses using this driver", "driver name"},
       {"ignore-sysfs-drm-for-driver", '\0', G_OPTION_FLAG_HIDDEN,
@@ -1736,7 +1737,7 @@ parse_command(
    if (ro_only_flag)   rwo_flag_ct++;
    if (wo_only_flag)   rwo_flag_ct++;
    if (rwo_flag_ct > 1) {
-      EMIT_PARSER_ERROR(errmsgs, "Options -rw-only, --ro-only, --wo-only are mutually exclusive");
+      EMIT_PARSER_ERROR(errmsgs, "Options --rw, --ro, --wo are mutually exclusive");
       parsing_ok = false;
    }
 
@@ -1947,6 +1948,7 @@ parse_command(
 #else
       EMIT_PARSER_ERROR(errmsgs, "ddcutil not built with failure simulation support.  --failsim option invalid.");
       parsing_ok = false;
+      free(failsim_fn_work);
 #endif
    }
 
@@ -2276,13 +2278,15 @@ parse_command(
             argctr++;
          }
          parsed_cmd->argct = argctr-1;
-         ntsa_free(cmd_and_args, true);
 
          // no more arguments specified
          if (argctr <= min_arg_ct) {
             EMIT_PARSER_ERROR(errmsgs,  "Missing argument(s)");
             parsing_ok = false;
          }
+
+         // name as entered, for messages: "settings" is remapped below
+         const char * entered_cmd_name = cmdInfo->cmd_name;
 
          // command "settings" is shorthand for "noop --settings"
          Cmd_Desc * cmdInfo_settings = find_command("settings");
@@ -2329,7 +2333,7 @@ parse_command(
 
          if (parsing_ok && !dsel_is_empty(parsed_cmd->dsel)) {
             if (!(cmdInfo->supported_options & Option_Explicit_Display)) {
-               EMIT_PARSER_ERROR(errmsgs,  "%s does not support explicit display option\n", cmdInfo->cmd_name);
+               EMIT_PARSER_ERROR(errmsgs,  "%s does not support explicit display option\n", entered_cmd_name);
                parsing_ok = false;
             }
          }
@@ -2376,6 +2380,10 @@ parse_command(
       free_parsed_cmd(parsed_cmd);
       parsed_cmd = NULL;
    }
+   // freed here rather than after the command is parsed, so that it is
+   // also freed on the error paths
+   if (cmd_and_args)
+      ntsa_free(cmd_and_args, true);
    DBGMSF(debug, "Returning: %p", parsed_cmd);
    return parsed_cmd;
 }
