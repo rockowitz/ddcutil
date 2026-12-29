@@ -527,6 +527,7 @@ Display_Selector * display_id_to_dsel(Display_Identifier * pdid) {
    case DISP_ID_EDID:
       { dsel->edidbytes = malloc(128);
         memcpy(dsel->edidbytes, &pdid->edidbytes[0], 128);
+        dsel->edidbytect = 128;
         break;
       }
    case DISP_ID_MONSER:
