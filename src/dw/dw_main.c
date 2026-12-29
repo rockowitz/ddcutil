@@ -294,8 +294,14 @@ dw_start_watch_displays(DDCA_Display_Event_Class event_classes) {
       if ((event_classes & DDCA_EVENT_CLASS_DISPLAY_CONNECTION) && all_display_refs) {
          for (guint i = 0; i < all_display_refs->len; i++) {
             Display_Ref * dref = g_ptr_array_index(all_display_refs, i);
-            if (dw_needs_initial_recheck(dref))
+            if (dw_needs_initial_recheck(dref)) {
+               // Published here, as dw_hotplug_change_handler() does before
+               // it queues, because a client that listed only valid displays
+               // was never given this dref, and the DDCA_EVENT_DDC_ENABLED
+               // event a successful recheck emits names it.
+               add_published_dref_id_by_dref(dref);
                dw_put_recheck_queue(dref);
+            }
          }
       }
       g_mutex_unlock(&all_display_refs_mutex);
