@@ -158,7 +158,7 @@ void report_one_sys_drm_connector(Sys_Drm_Connector * cur, bool detailed_edid, i
    rpt_vstring(d1, "status:       %s", cur->status);
 
    if (cur->is_aux_channel) {
-      rpt_vstring(d1, "base_busno:   %d", cur->ddc_i2c_dev_i2c_busno);
+      rpt_vstring(d1, "ddc_i2c_busno: %d", cur->ddc_i2c_dev_i2c_busno);
       rpt_vstring(d1, "base_name:    %s", cur->base_name);
       rpt_vstring(d1, "base dev:     %s", cur->base_dev);
    }
@@ -352,7 +352,7 @@ void report_sys_drm_connectors(bool verbose, int depth) {
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "depth=%d", depth);
    int d0 = depth;
-   int d1 = (debug) ? 2 : -1;
+   int d1 = depth+1;
    rpt_nl();
    rpt_label(d0, "Display connectors reported by /sys:");
    // Not locked.  Both callers are diagnostic -- the internal error dump in
@@ -402,7 +402,7 @@ Bit_Set_256 buses_having_edid_from_sys_drm_connectors(bool rescan) {
    Bit_Set_256 result = EMPTY_BIT_SET_256;
    for (int ndx = 0; ndx < connectors->len; ndx++) {
       Sys_Drm_Connector * conn = g_ptr_array_index(connectors, ndx);
-      if (conn->edid_bytes)
+      if (conn->edid_bytes && conn->i2c_busno >= 0)
          result = bs256_insert(result, conn->i2c_busno);
    }
    DBGTRC_DONE(debug, DDCA_TRC_NONE, "Returning: %s", bs256_to_string_decimal_t(result, "", ","));
@@ -734,7 +734,7 @@ drop_sys_drm_connector_for_removed_bus(int busno) {
  */
 char * find_drm_connector_name_by_busno(int busno) {
    bool debug = false;
-   DBGTRC(debug, TRACE_GROUP, "Starting. busno = %d", busno);
+   DBGTRC_STARTING(debug, TRACE_GROUP, "busno = %d", busno);
    char * result = NULL;
    // The lock is held across the search and the field read.  The pointer a
    // finder returns is only valid while it is held: a bus removal can free
