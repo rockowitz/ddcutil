@@ -598,10 +598,10 @@ void report_property_value(
 
    else if (prop_ptr->flags & DRM_MODE_PROP_BITMASK) {
       char buf[200] = "";  int bufsz=200;
-      bool not_truncated = true;
-      for (int i = 0; i < prop_ptr->count_enums && not_truncated; i++) {
+      bool truncated = false;
+      for (int i = 0; i < prop_ptr->count_enums && !truncated; i++) {
            if (prop_ptr->enums[i].value & prop_value) {
-              not_truncated = sbuf_append(buf, bufsz, ", ", prop_ptr->enums[i].name);
+              truncated = sbuf_append(buf, bufsz, ", ", prop_ptr->enums[i].name);
            }
         }
       rpt_vstring(d1, "Property value(bitmask) = 0x%04x - %s", (unsigned int) prop_value, buf);
