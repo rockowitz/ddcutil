@@ -260,6 +260,17 @@ minor bug fixes for specific situations.
   This change is currently experimental, because of the performance impact of
   retries.  It is enabled by utility option ***--i17***, which sets the
   maximum number of retries (default 0, no retry). Issue #676.
+- An error releasing the cross-instance lock (flock) on an I<sup>2</sup>C device 
+  was not reported, because the error code was returned with the wrong sign.
+- User defined feature files: a feature with ATTRS RO or WO was also marked 
+  read-write; ATTRS T marked a table feature as both a normal and a write-only 
+  table; and a table feature with ATTRS WO was not made a write-only table.
+- User defined feature files: a feature with ATTRS WO NC was not made a 
+  write-only non-continuous feature.
+- User defined feature files: a VALUE line before the first FEATURE_CODE was 
+  attached to the first feature.  It is now reported as an error.
+- A line in the dynamic sleep cache file for a bus number greater than 64 
+  caused an out-of-bounds write.  The line is now reported as invalid.
 
 ### Shared Library
 
@@ -285,6 +296,8 @@ The released library file is libddcutil.so.5.6.3.
 - Document in ddcutil_c_api.h that implicit library initialization, i.e. without
   calling **ddca_init2()**, has reduced functionality and is deprecated. In 
   particular, the ddcutil configuration file is not processed.  Issue #662.
+- Assertion failure in **ddca_get_display_ref()** when passed a display 
+  identifier created by **ddca_create_edid_display_identifier()**.
 
 ### Building
 
