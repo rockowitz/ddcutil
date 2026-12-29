@@ -592,7 +592,10 @@ create_dynamic_features_rec(
                }
             }
             else if (streq(t1.word, "VALUE")) {
-               if (!t2.rest) {
+               if (!cur_feature_metadata) {
+                  ADD_ERROR(linectr, "VALUE before FEATURE_CODE");
+               }
+               else if (!t2.rest) {
                   ADD_ERROR(linectr, "Missing feature value data \"%s\"", line);
                }
                else {   // found value code and name
