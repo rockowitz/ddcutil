@@ -332,6 +332,12 @@ The released library file is libddcutil.so.5.6.3.
   DDCA_EVENT_DISPLAY_CONNECTED had been emitted when it was connected.
 - Memory leak each time a Table feature value was formatted, e.g. by
   **ddca_format_any_vcp_value_by_dref()**.
+- When an API function returned DDCRC_ARG because a required pointer argument
+  was NULL (e.g. **ddca_get_display_refs()**, **ddca_open_display2()**,
+  **ddca_get_display_info()**), the count of active API calls was not
+  decremented.  Thereafter every **ddca_redetect_displays()**, and every
+  redetection by display change detection, waited 3 seconds for the
+  nonexistent call to complete and logged "Error quiescing libddcutil API".
 
 ### Building
 
