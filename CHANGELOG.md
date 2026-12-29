@@ -280,6 +280,13 @@ minor bug fixes for specific situations.
   was executed with the traced function stack enabled.
 - Command **environment --verbose** printed no "None" under "Display connectors reported
   by /sys:" when /sys/class/drm had no connectors.
+- Command **loadvcp** aborted with an assertion failure if the file contained 
+  an invalid PRODUCT_CODE value.  It is now reported as invalid data.
+- Command **loadvcp** aborted with an assertion failure when no display was 
+  specified and the file had no EDID line, or an EDID that was not 256 hex 
+  characters.  Without an EDID line, the monitor is now selected by 
+  manufacturer, model, and serial number.  An invalid EDID is reported as an 
+  error.
 
 ### Shared Library
 
