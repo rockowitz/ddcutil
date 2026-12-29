@@ -2284,7 +2284,7 @@ parse_command(
             parsing_ok = false;
          }
 
-         // command "settings" is shorthand for "noop --settings");
+         // command "settings" is shorthand for "noop --settings"
          Cmd_Desc * cmdInfo_settings = find_command("settings");
          Cmd_Desc * cmdInfo_noop     = find_command("noop");
          assert(cmdInfo_settings);
