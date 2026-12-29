@@ -105,6 +105,9 @@ void report_rtti_func_name_table(int depth, char * msg) {
 
 
 void terminate_rtti() {
-   g_hash_table_destroy(func_name_table);
+   if (func_name_table) {
+      g_hash_table_destroy(func_name_table);
+      func_name_table = NULL;
+   }
 }
 
