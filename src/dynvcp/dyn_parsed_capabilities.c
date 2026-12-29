@@ -392,8 +392,11 @@ dyn_report_one_cap_feature(
                }
             }
             else {          // no interpretation available, just show the values
-               int required_size = 3 * ct;
+               // +1 so the buffer is a valid empty string when ct == 0,
+               // e.g. for "10()" in the capabilities string
+               int required_size = 3 * ct + 1;
                buf0 = malloc(required_size);
+               buf0[0] = '\0';
                char * bufend = buf0+required_size;
 
                char * pos = buf0;
@@ -403,7 +406,8 @@ dyn_report_one_cap_feature(
                   snprintf(pos, bufend-pos, "%02X ", hval);
                   pos = pos+3;
                }
-               *(pos-1) = '\0';
+               if (ct > 0)
+                  *(pos-1) = '\0';   // drop trailing space
                if (ol >= DDCA_OL_VERBOSE)
                   rpt_vstring(d1, "Values (  parsed): %s (interpretation unavailable)", buf0);
                else
@@ -524,10 +528,9 @@ dyn_report_cap_features(
 
    if (dref) {
       Error_Info * erec = dfr_check_by_dref(dref);
+      // dfr_check_by_dref() returns no error when user defined features are disabled
       if (erec) {
-         bool udf_disabled = (erec->status_code == DDCRC_INVALID_OPERATION &&
-                              !enable_dynamic_features);
-         if ((erec->status_code != DDCRC_NOT_FOUND && !udf_disabled) || debug)
+         if (erec->status_code != DDCRC_NOT_FOUND || debug)
             errinfo_report(erec,1);
          errinfo_free(erec);
       }
