@@ -1095,4 +1095,8 @@ void init_i2c_bus_collections(void) {
    RTTI_ADD_FUNC(i2c_detect_buses);
    RTTI_ADD_FUNC(i2c_detect_single_bus);
    RTTI_ADD_FUNC(i2c_buses_bitset_from_businfo_array);
+   RTTI_ADD_FUNC(card_connector_driver_is_excluded);
+   RTTI_ADD_FUNC(i2c_exclude_drivers);
+   RTTI_ADD_FUNC(i2c_exclude_sysfs_drm_for_drivers);
+   RTTI_ADD_FUNC(i2c_bus_driver_is_excluded);
 }
