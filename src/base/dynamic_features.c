@@ -425,6 +425,10 @@ finalize_feature(
           ADD_ERROR(-1,  "Feature values specified for Continuous or Table feature");
    }
 
+   if ( (cur_feature_metadata->version_feature_flags & DDCA_SIMPLE_NC) &&
+        (cur_feature_metadata->version_feature_flags & DDCA_WO) )
+      switch_bits(&cur_feature_metadata->version_feature_flags, DDCA_SIMPLE_NC, DDCA_WO_NC);
+
    if ( (cur_feature_metadata->version_feature_flags & DDCA_NORMAL_TABLE) &&
         (cur_feature_metadata->version_feature_flags & DDCA_WO) )
       switch_bits(&cur_feature_metadata->version_feature_flags, DDCA_NORMAL_TABLE, DDCA_WO_TABLE);
