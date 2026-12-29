@@ -576,6 +576,7 @@ rpt_attr_edid(
              for (int ndx = 0; ndx < collector->len; ndx++) {
                 syslog(LOG_NOTICE, "%s", (char*) g_ptr_array_index(collector, ndx));
              }
+             g_ptr_array_free(collector, true);
           }
           else
              rpt_hex_dump(edid->data, edid->len, depth+4);
