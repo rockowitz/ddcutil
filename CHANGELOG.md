@@ -274,6 +274,8 @@ minor bug fixes for specific situations.
 - A capabilities string with leading blanks, e.g. " (prot(monitor)vcp(10))",
   was reported as invalid.  Leading blanks are now ignored, as trailing blanks 
   already were.
+- Assertion failure, instead of an error message, if querying a USB connected
+  monitor's HID field information failed (ioctl HIDIOCGFIELDINFO).
 
 ### Shared Library
 
