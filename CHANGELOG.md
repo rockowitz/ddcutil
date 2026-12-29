@@ -271,6 +271,9 @@ minor bug fixes for specific situations.
   attached to the first feature.  It is now reported as an error.
 - A line in the dynamic sleep cache file for a bus number greater than 64 
   caused an out-of-bounds write.  The line is now reported as invalid.
+- A capabilities string with leading blanks, e.g. " (prot(monitor)vcp(10))",
+  was reported as invalid.  Leading blanks are now ignored, as trailing blanks 
+  already were.
 
 ### Shared Library
 
