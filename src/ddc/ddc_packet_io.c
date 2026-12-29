@@ -621,7 +621,7 @@ ddc_write_read_with_retry(
          " all_zero_response_ok=%s, Write_Read_Flag_All_Zero_Response_Ok: %s",
          dh_repr(dh), max_read_bytes, expected_response_type, expected_subtype,
          sbool(all_zero_response_ok), sbool(flags&Write_Read_Flag_All_Zero_Response_Ok) );
-   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "dh->testing_unsupported_feature_active =%s",
+   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "dh->testing_unsupported_feature_active=%s",
          sbool(dh->testing_unsupported_feature_active));
    DBGTRC_NOPREFIX(debug, TRACE_GROUP, "dref flags: %s", interpret_dref_flags_t(dh->dref->flags));
    Per_Display_Data * pdd = dh->dref->pdd;
@@ -652,7 +652,7 @@ ddc_write_read_with_retry(
    {
       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
          "Start of try loop, tryctr=%d, max_tries=%d, psc=%s, retryable=%s, "
-         "read_bytewise=%s, sleep-multiplier=%5.2f, ddcrc_null_response_ct=%d",
+         "read_bytewise=%s, sleep-multiplier=%5.2f, ddcrc_null_response_ctr=%d",
          tryctr, max_tries, psc_name_code(psc), sbool(retryable),
          sbool(read_bytewise), pdd_get_adjusted_sleep_multiplier(pdd),  ddcrc_null_response_ctr );
 
@@ -708,6 +708,9 @@ ddc_write_read_with_retry(
                if (err->status_code == DDCRC_DISCONNECTED) {
                   mark_display_ref_disconnected(dh->dref);
                }
+               // err replaces the errors of the tries made so far
+               for (int ndx = 0; ndx <= tryctr; ndx++)
+                  BASE_ERRINFO_FREE_WITH_REPORT(try_errors[ndx], IS_DBGTRC(debug, TRACE_GROUP));
                master_error = err;
                goto bye;
             }
@@ -945,6 +948,9 @@ ddc_write_only_with_retry(
             if (err->status_code == DDCRC_DISCONNECTED) {
                mark_display_ref_disconnected(dh->dref);
             }
+            // err replaces the errors of the tries made so far
+            for (int ndx = 0; ndx <= tryctr; ndx++)
+               BASE_ERRINFO_FREE_WITH_REPORT(try_errors[ndx], IS_DBGTRC(debug, TRACE_GROUP));
             ddc_excp = err;
             goto bye;
          }
@@ -969,8 +975,12 @@ ddc_write_only_with_retry(
             COUNT_STATUS_CODE(psc);     // new status code, count it
       }
       else {
-         assert (tryctr == 1);
-         ddc_excp = try_errors[0];
+         // -EBUSY, possibly after retryable failures.  Return it, and free
+         // the errors of the earlier tries.
+         ddc_excp = try_errors[tryctr-1];
+         for (int ndx = 0; ndx < tryctr-1; ndx++) {
+            BASE_ERRINFO_FREE_WITH_REPORT(try_errors[ndx], IS_DBGTRC(debug, TRACE_GROUP) );
+         }
       }
    }
    else {
