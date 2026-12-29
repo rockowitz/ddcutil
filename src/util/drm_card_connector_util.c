@@ -370,7 +370,7 @@ Drm_Connector_Identifier parse_sys_drm_connector_name(const char * drm_connector
    bool debug = false;
    DBGF(debug, "Starting. drm_connector = |%s|", drm_connector);
    Drm_Connector_Identifier result = {-1,-1,-1,-1};
-   static const char * drm_connector_pattern = "^card([0-9])[-](.*)[-]([0-9]+)";
+   static const char * drm_connector_pattern = "^card([0-9]+)[-](.*)[-]([0-9]+)";
 
    regmatch_t  matches[4];
 
