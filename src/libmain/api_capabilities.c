@@ -575,14 +575,15 @@ ddca_feature_list_from_capabilities(
       DDCA_Capabilities * parsed_caps)
 {
    DDCA_Feature_List result = {{0}};
-   if (!parsed_caps)
-      return result;
-   for (int ndx = 0; ndx < parsed_caps->vcp_code_ct; ndx++) {
-      DDCA_Cap_Vcp curVcp = parsed_caps->vcp_codes[ndx];
-      feature_list_add(&result, curVcp.feature_code);
+   if (parsed_caps) {
+      for (int ndx = 0; ndx < parsed_caps->vcp_code_ct; ndx++) {
+         DDCA_Cap_Vcp curVcp = parsed_caps->vcp_codes[ndx];
+         feature_list_add(&result, curVcp.feature_code);
+      }
    }
    return result;
 }
+
 
 void init_api_capabilities() {
    RTTI_ADD_FUNC(ddca_free_parsed_capabilities);
