@@ -348,6 +348,15 @@ Status_Errno flock_lock_by_fd(int fd, const char * filename, bool wait) {
          TRACED_FUNCTION_STACK_TO_SYSLOG(DDCA_SYSLOG_ERROR, TFS_MOST_RECENT_FIRST);
       }
 
+      // Tested before the max wait time, so that an unexpected error is
+      // reported as itself rather than as DDCRC_FLOCKED
+      if (errsv != EWOULDBLOCK ) {          // n. EWOULDBLOCK == EAGAIN
+         DBGTRC_NOPREFIX(true, TRACE_GROUP, "Unexpected error from flock() for %s: %s",
+                   filename, psc_desc(-errsv));
+         flockrc = -errsv;
+         break;
+      }
+
       // give up if sleeping again would exceed the max wait time
       if (total_wait_millisec + flock_poll_millisec > max_wait_millisec) {
          DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Max wait time %"PRIu64" milliseconds reached after %d flock() calls",
@@ -355,13 +364,6 @@ Status_Errno flock_lock_by_fd(int fd, const char * filename, bool wait) {
          DECORATED_SYSLOG(DDCA_SYSLOG_WARNING, "Max wait time %"PRIu64" milliseconds reached after %d flock() calls",
                max_wait_millisec, flock_call_ctr);
          flockrc = DDCRC_FLOCKED;
-         break;
-      }
-
-      if (errsv != EWOULDBLOCK ) {          // n. EWOULDBLOCK == EAGAIN
-         DBGTRC_NOPREFIX(true, TRACE_GROUP, "Unexpected error from flock() for %s: %s",
-                   filename, psc_desc(-errsv));
-         flockrc = -errsv;
          break;
       }
 

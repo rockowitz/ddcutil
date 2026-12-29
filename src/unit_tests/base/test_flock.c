@@ -14,6 +14,7 @@
 // Copyright (C) 2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <errno.h>
 #include <fcntl.h>
 #include <glib-2.0/glib.h>
 #include <stdbool.h>
@@ -52,6 +53,11 @@ int main(int argc, char ** argv) {
 
    close(fd);
    unlink(path);
+
+   // an error other than EWOULDBLOCK is returned as itself, not as
+   // DDCRC_FLOCKED, whether or not the caller waits
+   CK(flock_lock_by_fd(fd, path, false) == -EBADF);   // fd now closed
+   CK(flock_lock_by_fd(fd, path, true)  == -EBADF);
 
    printf("\n%s: %d checks, %d passed, %d failed\n",
           (failed == 0) ? "PASS" : "FAIL", total, total - failed, failed);
