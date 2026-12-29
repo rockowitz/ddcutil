@@ -197,6 +197,7 @@ dyn_create_dynamic_feature_from_vcp_feature_table_entry_dfm(
 static Dyn_Feature_Set *
 dyn_create_feature_set1(
       VCP_Feature_Subset   subset_id,
+      Display_Ref *        dref,
       GPtrArray *          members_dfm)
 {
    bool debug = false;
@@ -206,6 +207,7 @@ dyn_create_feature_set1(
    Dyn_Feature_Set * fset = calloc(1,sizeof(Dyn_Feature_Set));
    memcpy(fset->marker, DYN_FEATURE_SET_MARKER, 4);
    fset->subset = subset_id;
+   fset->dref = dref;
    fset->members_dfm = members_dfm;
 
    DBGTRC_DONE(debug, TRACE_GROUP, "Returning %p", fset);
@@ -240,7 +242,7 @@ bool test_show_feature(
                   feature_subset_name(subset_id),
                   feature_set_flags,
                   feature_set_flag_names_t(feature_set_flags));
-   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "vcp_spec_groups=0x%04x, feature_flags=%s, vcp_subsets=%s",
+   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "vcp_spec_groups=0x%04x, feature_flags=0x%04x, vcp_subsets=0x%08x",
                    vcp_spec_groups, feature_flags, vcp_subsets);
 
    bool showit = true;
@@ -518,7 +520,7 @@ dyn_create_feature_set(
              found = g_hash_table_iter_next(&iter, &hash_key, &hash_value);
           }
        }   // if (dref->dfr)
-       result = dyn_create_feature_set1(subset_id, members_dfm);
+       result = dyn_create_feature_set1(subset_id, dref, members_dfm);
        DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "VCP_SUBSET_UDF complete");
     }      // VCP_SUBSET_DYNAMIC
 
@@ -571,7 +573,7 @@ dyn_create_feature_set(
              }
 #endif
        }  // for
-       result = dyn_create_feature_set1(subset_id, members_dfm);
+       result = dyn_create_feature_set1(subset_id, dref, members_dfm);
        DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "VCP_SUBSET_SCAN or VCP_SUBSET_MFG complete");
     } // VCP_SUBSET_SCAN
 
@@ -604,7 +606,7 @@ dyn_create_feature_set(
           }
 
        }
-       result = dyn_create_feature_set1(subset_id, members_dfm);
+       result = dyn_create_feature_set1(subset_id, dref, members_dfm);
     }
 
     DBGTRC_DONE(debug, TRACE_GROUP, "Returning: %p", result);
@@ -859,7 +861,10 @@ dyn_create_feature_set_from_feature_set_ref2(
 
 void init_dyn_feature_set() {
    RTTI_ADD_FUNC(dyn_create_feature_set);
+   RTTI_ADD_FUNC(dyn_create_feature_set1);
+   RTTI_ADD_FUNC(test_show_feature);
    RTTI_ADD_FUNC(create_vcp_feature_set);
    RTTI_ADD_FUNC(create_dyn_feature_set_from_feature_set_ref);
+   RTTI_ADD_FUNC(create_vcp_feature_set_from_feature_set_ref);
    RTTI_ADD_FUNC(report_dyn_feature_set);
 }
