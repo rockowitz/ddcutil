@@ -478,6 +478,7 @@ char * commands_list_help =
 #ifdef DEPRECATED
        "   watch                                   Watch display for reported changes (under development)\n"
 #endif
+       "   settings                                Show current settings\n"
        "   discard (all|capabilities|dsa) cache(s) Delete cache files\n"
        "   traceable-functions                     List traceable functions\n";
 
