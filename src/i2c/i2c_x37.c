@@ -152,7 +152,7 @@ int probe_i2c_quick(int fd, Byte addr,  bool write, int size) {
    rc = ioctl(fd, I2C_FUNCS, &funcs);
    if (rc < 0) {
            //result = -errno;
-           result = rc;
+           result = -errno;
            goto bye;
    }
    errno = 0;
@@ -609,6 +609,7 @@ i2c_check_x37_old(int fd, char * driver) {
 void init_i2c_x37() {
    RTTI_ADD_FUNC(i2c_detect_x37);
    RTTI_ADD_FUNC(i2c_check_x37_old);
+   RTTI_ADD_FUNC(probe_i2c_quick);
 #ifdef EXPLORATORY
    // Both have a DBGTRC_STARTING prolog, so --trcfunc can reach them.  The guard is
    // required: explore_smbus_quick() is itself compiled only under EXPLORATORY, so
