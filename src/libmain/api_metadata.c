@@ -240,6 +240,7 @@ ddca_get_feature_list_by_dref(
           sbool(include_table_features),
           feature_list_loc);
    assert(feature_list_loc);
+   *feature_list_loc = DDCA_EMPTY_FEATURE_LIST;   // in case of error
    DDCA_Status psc = 0;
    VCP_Feature_Subset subset = VCP_SUBSET_NONE;  // pointless initialization to avoid compile warning
 
@@ -299,8 +300,9 @@ ddca_get_feature_list_by_dref(
          }
    );
 
-   DBGTRC_NOPREFIX(debug, TRACE_GROUP,
-          "Feature list: %s", feature_list_string(feature_list_loc, "", ","));
+   if (psc == 0)    // on failure *feature_list_loc is just the empty list
+      DBGTRC_NOPREFIX(debug, TRACE_GROUP,
+             "Feature list: %s", feature_list_string(feature_list_loc, "", ","));
       // rpt_hex_dump((Byte*) p_feature_list, 32, 1);
    API_EPILOG_RET_DDCRC(debug, RESPECT_QUIESCE, psc, "feature_set_id=%d=0x%08x=%s, subset=%d=%s",
          feature_set_id, feature_set_id, ddci_feature_list_id_name(feature_set_id),
