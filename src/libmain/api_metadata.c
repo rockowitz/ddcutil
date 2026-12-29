@@ -578,6 +578,7 @@ ddca_get_feature_metadata_by_dref(
    API_PROLOGX(debug, RESPECT_QUIESCE, "feature_code=0x%02x, ddca_dref=%p, create_default_if_not_found=%s, meta_loc=%p",
                      feature_code, ddca_dref, sbool(create_default_if_not_found), metadata_loc);
    assert(metadata_loc);
+   *metadata_loc = NULL;   // in case of error
 
    DDCA_Status psc = 0;
    WITH_VALIDATED_DR4(
