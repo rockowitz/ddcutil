@@ -334,11 +334,12 @@ void show_udev_list_entries(
 
 
 void show_sysattr_list_entries(
-      struct udev_device *       dev,
-      struct udev_list_entry * head)
+      struct udev_device *     dev,
+      struct udev_list_entry * head,
+      int                      depth)
 {
-   int d1 = 1;
-   int d2 = 2;
+   int d1 = depth;
+   int d2 = depth+1;
 
    rpt_vstring(d1, "Sysattrs:");
    struct udev_list_entry * cur_entry = NULL;
@@ -408,7 +409,7 @@ void dbgrpt_udev_device(struct udev_device * dev, bool verbose, int depth) {
 
       entries = udev_device_get_sysattr_list_entry(dev);
       //show_udev_list_entries(entries, "sysattrs");
-      show_sysattr_list_entries(dev,entries);
+      show_sysattr_list_entries(dev,entries, d1);
    }
 }
 
@@ -597,7 +598,7 @@ void dbgrpt_udev_device_sysattrs(struct udev_device* dev, int depth) {
    struct udev_list_entry * entries = NULL;
    entries = udev_device_get_sysattr_list_entry(dev);
    //show_udev_list_entries(entries, "sysattrs");
-   show_sysattr_list_entries(dev,entries);
+   show_sysattr_list_entries(dev,entries, depth);
 }
 
 
@@ -605,17 +606,13 @@ void dbgrpt_udev_device_lists(struct udev_device* dev, int depth) {
    rpt_vstring(depth, "Properties:");
    dbgrpt_udev_device_properties(dev, depth+1);
    dbgrpt_udev_device_sysattrs(dev, depth+1);
-   
-   struct udev_list_entry * entries = NULL;
 
 #ifdef NOT_USEFUL     // see udevadm -p
+   struct udev_list_entry * entries = NULL;
    entries = udev_device_get_devlinks_list_entry(dev);
    show_udev_list_entries(entries, "devlinks");
 
    entries = udev_device_get_tags_list_entry(dev);
    show_udev_list_entries(entries, "tags");
 #endif
-
-   entries = udev_device_get_sysattr_list_entry(dev);
-   show_sysattr_list_entries(dev,entries);
 }

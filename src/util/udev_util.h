@@ -55,7 +55,8 @@ void show_udev_list_entries(
       char * title);
 void show_sysattr_list_entries(
       struct udev_device *     dev,
-      struct udev_list_entry * head);
+      struct udev_list_entry * head,
+      int                      depth);
 
 typedef struct {
    const char * prop_subsystem;
