@@ -568,7 +568,7 @@ void ddc_close_all_displays() {
       Display_Handle * dh = cur->data;
       ddc_close_display_wo_return(dh);
    }
-   g_free(display_handles);
+   g_list_free(display_handles);
    // open_displays should be empty at this point
    TRACED_ASSERT(g_hash_table_size(open_displays) == 0);
    DBGTRC_DONE(debug, TRACE_GROUP, "");
@@ -580,16 +580,16 @@ void ddc_close_all_displays_for_current_thread(bool error_if_open) {
    DBGTRC_STARTING(debug, TRACE_GROUP, "");
 
    int closed_ct = 0;
-   if (open_displays_for_thread) {
-      for (int ndx = 0; ndx < open_displays_for_thread->len; ndx++) {
-         Display_Handle * dh = g_ptr_array_index(open_displays_for_thread, ndx);
-         DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Closing %s...", dh_repr_p(dh));
-         if (error_if_open) {
-            DECORATED_SYSLOG(DDCA_SYSLOG_ERROR,"Closing %s that should not be open", dh_repr_p(dh) );
-         }
-         closed_ct++;
-         ddc_close_display_wo_return(dh);
+   // Each close removes the handle from open_displays_for_thread, and closing
+   // the last one frees the array and sets it to NULL, so always close entry 0.
+   while (open_displays_for_thread && open_displays_for_thread->len > 0) {
+      Display_Handle * dh = g_ptr_array_index(open_displays_for_thread, 0);
+      DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Closing %s...", dh_repr_p(dh));
+      if (error_if_open) {
+         DECORATED_SYSLOG(DDCA_SYSLOG_ERROR,"Closing %s that should not be open", dh_repr_p(dh) );
       }
+      closed_ct++;
+      ddc_close_display_wo_return(dh);
    }
 
    DBGTRC_DONE(debug, TRACE_GROUP, "Closed %d open display handles", closed_ct);
