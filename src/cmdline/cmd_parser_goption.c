@@ -2291,6 +2291,7 @@ parse_command(
          assert(cmdInfo_noop);
          if (cmdInfo->cmd_id == cmdInfo_settings->cmd_id) {
             cmdInfo = cmdInfo_noop;
+            parsed_cmd->cmd_id = cmdInfo->cmd_id;   // else main() treats it as a display command
             parsed_cmd->flags |= CMD_FLAG_SHOW_SETTINGS;
          }
 
