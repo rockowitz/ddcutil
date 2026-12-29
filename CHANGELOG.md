@@ -294,6 +294,10 @@ minor bug fixes for specific situations.
 - Memory corruption when reporting capabilities if a feature has an empty
   value list, e.g. "10()", and ddcutil has no names for the feature's values.
 - Memory leak when a user defined feature file exists but cannot be read.
+- When the syslog level was specified as ***--syslog=LEVEL*** (rather than
+  ***--syslog LEVEL***), errors in the configuration file or command line
+  were written to the system log using the default level, e.g. they were
+  logged even if ***--syslog=NEVER*** was specified.
 
 ### Shared Library
 
