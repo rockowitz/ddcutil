@@ -367,7 +367,7 @@ attr_keyword(
    else if (streq(keyword, "XNC"))
       *pflags |= DDCA_EXTENDED_NC;
    else if (streq(keyword, "T"))
-      *pflags |= DDCA_TABLE;
+      *pflags |= DDCA_NORMAL_TABLE;
 #ifdef ATTR_NOVERIFY
    else if (streq(keyword, "NOVERIFY"))
       *pflags |= DDCA_NOVERIFY;
@@ -410,7 +410,7 @@ finalize_feature(
       cur_feature_metadata->sl_values = (DDCA_Feature_Value_Entry*) cur_feature_values->data;
    }
 
-   if ( cur_feature_metadata->version_feature_flags & (DDCA_RW | DDCA_RO | DDCA_WO) )
+   if ( !(cur_feature_metadata->version_feature_flags & (DDCA_RW | DDCA_RO | DDCA_WO)) )
       cur_feature_metadata->version_feature_flags |= DDCA_RW;
 
    if (cur_feature_metadata->sl_values) {
@@ -425,7 +425,8 @@ finalize_feature(
           ADD_ERROR(-1,  "Feature values specified for Continuous or Table feature");
    }
 
-   if (cur_feature_metadata->version_feature_flags & DDCA_NORMAL_TABLE & DDCA_WO)
+   if ( (cur_feature_metadata->version_feature_flags & DDCA_NORMAL_TABLE) &&
+        (cur_feature_metadata->version_feature_flags & DDCA_WO) )
       switch_bits(&cur_feature_metadata->version_feature_flags, DDCA_NORMAL_TABLE, DDCA_WO_TABLE);
 
    // For now, to revisit
