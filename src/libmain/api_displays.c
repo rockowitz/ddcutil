@@ -106,8 +106,8 @@ DDCA_Status ddci_validate_ddca_display_ref2(
    Display_Ref * dref = dref_from_published_ddca_dref(ddca_dref);
    DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "dref_from_ddca_dref() returned %s", dref_reprx_t(dref));
    if (!dref) {
-      DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Unrecognized external display ref %p", dref);
-      DECORATED_SYSLOG(DDCA_SYSLOG_WARNING, "Unrecognized external display ref %p", dref);
+      DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Unrecognized external display ref %p", ddca_dref);
+      DECORATED_SYSLOG(DDCA_SYSLOG_WARNING, "Unrecognized external display ref %p", ddca_dref);
       result = DDCRC_ARG;
    }
    else if (memcmp(dref->marker, DISPLAY_REF_MARKER, 4) != 0) {
@@ -553,7 +553,7 @@ ddca_dbgrpt_display_ref(
       dbgrpt_display_ref(dref, true, depth+1);
    }
    else {
-      rpt_vstring(depth, "Not a display ref: %p", dref);
+      rpt_vstring(depth, "Not a display ref: %p", ddca_dref);
    }
 }
 
@@ -1113,7 +1113,7 @@ dbgrpt_display_info2(
 
     if (dinfo->path.io_mode == DDCA_IO_I2C) {
        rpt_vstring(d1, "drm_card_connector_found_by = %d", dinfo->drm_card_connector_found_by);
-       rpt_vstring(d1, "drm_connector_name = %s",         &dinfo->drm_card_connector);
+       rpt_vstring(d1, "drm_connector_name = %s",         dinfo->drm_card_connector);
        rpt_vstring(d1, "drm_connector_id = %d",            dinfo->drm_connector_id);
     }
 
@@ -1596,7 +1596,7 @@ dbgrpt_ddca_display_info(
       int                 depth)
 {
    bool debug = false;
-   DBGMSF(debug, "Starting. dinfo=%p");
+   DBGMSF(debug, "Starting. dinfo=%p", dinfo);
    ddci_report_display_info(dinfo, depth);
    int d1 = depth+1;
 

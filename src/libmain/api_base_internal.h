@@ -217,7 +217,7 @@ void unquiesce_api();
          push_traced_function(__func__); \
       } \
       trace_api_call_depth = 0; \
-      if (trace_api_call_depth > 0 || is_traced_api_call(__func__) ) \
+      if (is_traced_api_call(__func__)) \
          trace_api_call_depth++; \
       dbgtrc( (debug_flag) ? DDCA_TRC_ALL : DDCA_TRC_API, DBGTRC_OPTIONS_STARTING, \
             __func__, __LINE__, __FILE__, "Starting  "format, ##__VA_ARGS__); \
@@ -239,8 +239,8 @@ void unquiesce_api();
  *  If the library is uninitialized, but ddca_init2() or ddca_init() was not called,
  *  write a message to the system log and perform implicit library initialization.
  *
- *  If this API function is being traced, or it was called by another API function
- *  that is being traced, increment thread local variable trace_api_call_depth.
+ *  Set thread local variable trace_api_call_depth to 1 if this API function is
+ *  being traced, otherwise to 0.
  *
  *  Call dbgtrc() to perform function tracing, if enabled for this function.
  *
@@ -273,7 +273,7 @@ void unquiesce_api();
          push_traced_function(__func__); \
       } \
       trace_api_call_depth = 0; \
-      if (trace_api_call_depth > 0 || is_traced_api_call(__func__) ) \
+      if (is_traced_api_call(__func__)) \
          trace_api_call_depth++; \
       dbgtrc( (debug_flag) ? DDCA_TRC_ALL : DDCA_TRC_API, DBGTRC_OPTIONS_STARTING, \
             __func__, __LINE__, __FILE__, "Starting  "format, ##__VA_ARGS__); \
@@ -288,7 +288,7 @@ void unquiesce_api();
          push_traced_function(__func__); \
       } \
       trace_api_call_depth = 0; \
-      if (trace_api_call_depth > 0 || is_traced_api_call(__func__) ) \
+      if (is_traced_api_call(__func__)) \
          trace_api_call_depth++; \
       dbgtrc( (debug_flag) ? DDCA_TRC_ALL : DDCA_TRC_API, DBGTRC_OPTIONS_STARTING, \
             __func__, __LINE__, __FILE__, "Starting  "format, ##__VA_ARGS__); \
