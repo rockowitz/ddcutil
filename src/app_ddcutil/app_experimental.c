@@ -166,7 +166,6 @@ void test_display_detection_variants() {
    typedef struct {
       I2C_IO_Strategy_Id     i2c_io_strategy_id;
       bool                   edid_uses_i2c_layer;
-      Bytewise_Option        edid_read_bytewise;    // applies when edid_uses_i2c_layer == FALSE
       Bytewise_Option        i2c_read_bytewise;     // applies when edid_uses_i2c_layer == TRUE
       bool                   write_before_read;
       Edid_Read_Size_Option  edid_read_size;
@@ -177,31 +176,21 @@ void test_display_detection_variants() {
       uint64_t elapsed_nanos;
    } Choice_Results;
 
-   char * choice_name[] = {"false", "true", "DNA"};
-
    // char * read_size_name[] = {"dynamic", "128", "256"};
 
    Choice_Entry choices[] =
-   //                          use I2c edid        i2c          write     EDID Read
-   // i2c_io_strategy          layer   bytewise    bytewise     b4 read   Size
-   // ================         ======  ========     =======     =======   ========
+   //                          use I2c  i2c          write     EDID Read
+   // i2c_io_strategy          layer    bytewise     b4 read   Size
+   // ================         ======   =======      =======   ========
    {
 
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _FALSE,      _DNA,      _FALSE,   _128},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _FALSE,      _DNA,      _FALSE,   _256},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _FALSE,      _DNA,      _FALSE,   _DYNAMIC},
+     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _DNA,        _FALSE,   _128},
+     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _DNA,        _FALSE,   _256},
+     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _DNA,        _FALSE,   _DYNAMIC},
 
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _FALSE,      _DNA,      _TRUE,    _128},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _FALSE,      _DNA,      _TRUE,    _256},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _FALSE,      _DNA,      _TRUE,    _DYNAMIC},
-
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _TRUE,       _DNA,      _FALSE,   _128},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _TRUE,       _DNA,      _FALSE,   _256},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _TRUE,       _DNA,      _FALSE,   _DYNAMIC},
-
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _TRUE,       _DNA,      _TRUE,    _128},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _TRUE,       _DNA,      _TRUE,    _256},
-     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _TRUE,       _DNA,      _TRUE,    _DYNAMIC},
+     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _DNA,        _TRUE,    _128},
+     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _DNA,        _TRUE,    _256},
+     {I2C_IO_STRATEGY_IOCTL,   _DNA,    _DNA,        _TRUE,    _DYNAMIC},
 
    };
    int choice_ct = ARRAY_SIZE(choices);
@@ -222,7 +211,6 @@ void test_display_detection_variants() {
        rpt_vstring(d, "EDID read uses I2C layer: %s", (cur.edid_uses_i2c_layer) ? "I2C Layer" : "Directly"); // SBOOL(cur.edid_uses_i2c_layer));
 
     // rpt_vstring(d, "i2c_read_bytewise:        %s", choice_name[cur.i2c_read_bytewise]);
-       rpt_vstring(d, "EDID read bytewise:       %s", choice_name[cur.edid_read_bytewise]);
        rpt_vstring(d, "write before read:        %s", SBOOL(cur.write_before_read));
        rpt_vstring(d, "EDID read size:           %s", read_size_name(cur.edid_read_size));
 
@@ -256,19 +244,18 @@ void test_display_detection_variants() {
    // rpt_vstring(d, "Total Displays (per /sys/class/drm): %d", total_displays);
    rpt_nl();
 
-   rpt_vstring(d, "   I2C IO    EDID        EDID Read   Write    EDID Read Valid    Seconds");
-   rpt_vstring(d, "   Strategy  Method      Bytewise    b4 Read  Size      Displays         ");
-   rpt_vstring(d, "   =======   ========    =========   =======  ========= ======== =======");
+   rpt_vstring(d, "   I2C IO    EDID        Write    EDID Read Valid    Seconds");
+   rpt_vstring(d, "   Strategy  Method      b4 Read  Size      Displays         ");
+   rpt_vstring(d, "   =======   ========    =======  ========= ======== =======");
    for (int ndx = 0; ndx < choice_ct; ndx++) {
       Choice_Entry cur = choices[ndx];
       Choice_Results* cur_result = &results[ndx];
 
-      rpt_vstring(d, "%2d %-7s   %-9s   %-7s     %-5s    %-7s %3d      %s",
+      rpt_vstring(d, "%2d %-7s   %-9s   %-5s    %-7s %3d      %s",
             ndx+1,
             (cur.i2c_io_strategy_id == I2C_IO_STRATEGY_IOCTL) ? "IOCTL" : "FILEIO",
             (cur.edid_uses_i2c_layer) ? "I2C Layer" : "Directly",
         //    choice_name[cur.i2c_read_bytewise],
-            choice_name[cur.edid_read_bytewise],
             SBOOL(cur.write_before_read),
             read_size_name(cur.edid_read_size),
             cur_result->valid_display_ct,
@@ -283,12 +270,11 @@ void test_display_detection_variants() {
       Choice_Results* cur_result = &results[ndx];
 
       if (cur_result->valid_display_ct < 3)
-      rpt_vstring(d, "%2d %-7s   %-9s   %-7s     %-5s    %-7s %3d      %s",
+      rpt_vstring(d, "%2d %-7s   %-9s   %-5s    %-7s %3d      %s",
             ndx+1,
             (cur.i2c_io_strategy_id == I2C_IO_STRATEGY_FILEIO) ? "FILEIO" : "IOCTL",
             (cur.edid_uses_i2c_layer) ? "I2C Layer" : "Directly",
         //    choice_name[cur.i2c_read_bytewise],
-            choice_name[cur.edid_read_bytewise],
             SBOOL(cur.write_before_read),
             read_size_name(cur.edid_read_size),
             cur_result->valid_display_ct,
