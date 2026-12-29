@@ -595,7 +595,7 @@ dsa2_reset_multiplier(DDCA_Sleep_Multiplier multiplier) {
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "multiplier=%5.2f", multiplier);
    initial_step = dsa2_multiplier_to_step(multiplier);
-   for (int ndx = 0; ndx < I2C_BUS_MAX; ndx++) {
+   for (int ndx = 0; ndx <= I2C_BUS_MAX; ndx++) {
       if (results_tables[ndx]) {
          Results_Table * rtable = results_tables[ndx];
          DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Processing Results_Table for /dev/i2c-%d", rtable->busno);
@@ -870,9 +870,9 @@ dsa2_adjust_for_rcnt_successes(Results_Table * rtable) {
 void
 dsa2_note_retryable_failure(Results_Table * rtable, DDCA_Status ddcrc,  int remaining_tries) {
    bool debug = false;
+   assert(rtable);
    DBGTRC_STARTING(debug, TRACE_GROUP, "busno=%d, rtable=%p, ddcrc=%s, remaining_tries=%d, dsa2_enabled=%s",
          rtable->busno, rtable, psc_name(ddcrc), remaining_tries, sbool(dsa2_enabled));
-   assert(rtable);
    rtable->retryable_failure_ct++;
    if (ddcrc == DDCRC_NULL_RESPONSE) {
       rtable->cur_retry_loop_null_msg_ct++;
@@ -975,8 +975,7 @@ dsa2_record_final(
          rtable->busno, rtable, psc_desc(ddcrc), tries, sbool(dsa2_enabled),
          sbool(cur_loop_null_adjustment_occurred), sbool(no_decrease));
    if (!dsa2_enabled) {
-      DBGTRC_DONE(debug, TRACE_GROUP, "dsa2 not enabled");
-      return;
+      goto bye;
    }
 
    // Can be true only if experimental global null_msg_adjustment_enabled is set
@@ -1064,7 +1063,11 @@ dsa2_record_final(
    rtable->cur_retry_loop_step = rtable->cur_step;  // for next read_write_with_retry() operation
    rtable->cur_retry_loop_null_msg_ct = 0;
 
-   DBGTRC_DONE(debug, TRACE_GROUP,
+bye:
+   if (!dsa2_enabled)
+      DBGTRC_DONE(debug, TRACE_GROUP, "dsa2 not enabled");
+   else
+      DBGTRC_DONE(debug, TRACE_GROUP,
                "busno=%d, cur_step=%d, cur_retry_loop_step=%d, remaining_interval=%d",
                rtable->busno, rtable->cur_step, rtable->cur_retry_loop_step, rtable->remaining_interval);
 }
@@ -1205,13 +1208,12 @@ dsa2_save_persistent_stats() {
    FILE * stats_file = NULL;
    result = fopen_mkdir(stats_fn, "w", ferr(), &stats_file);
    if (!stats_file) {
-      result = -errno;
       // SEVEREMSG("Error opening %s: %s", stats_fn, strerror(errno));
-      MSG_W_SYSLOG(DDCA_SYSLOG_ERROR, "Error opening %s: %s", stats_fn, strerror(errno));
+      MSG_W_SYSLOG(DDCA_SYSLOG_ERROR, "Error opening %s: %s", stats_fn, strerror(-result));
       goto bye;
    }
    // DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Opened %s", stats_fn);
-   for (int ndx = 0; ndx < I2C_BUS_MAX; ndx++) {
+   for (int ndx = 0; ndx <= I2C_BUS_MAX; ndx++) {
       if (results_tables[ndx] && (results_tables[ndx]->state & RTABLE_BUS_DETECTED))
          results_tables_ct++;
    }
@@ -1241,7 +1243,7 @@ dsa2_save_persistent_stats() {
    }
 #endif
 
-   for (int ndx = 0; ndx < I2C_BUS_MAX; ndx++) {
+   for (int ndx = 0; ndx <= I2C_BUS_MAX; ndx++) {
       if (results_tables[ndx]) {
          Results_Table * rtable = results_tables[ndx];
          if (debug)
@@ -1495,6 +1497,7 @@ dsa2_restore_persistent_stats() {
          }
          else {
             rtable->state = RTABLE_FROM_CACHE;
+            free_results_table(results_tables[busno]);   // duplicate line for the bus, keep the last
             results_tables[busno] = rtable;
             if (debug)
                dbgrpt_results_table(rtable, 1);
