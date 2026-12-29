@@ -143,7 +143,7 @@ DDCA_MCCS_Version_Spec get_vcp_version_by_dref(Display_Ref * dref) {
       DBGTRC_NOPREFIX(true, DDCA_TRC_NONE,"dref->vcp_version_cmdline =  %s",
                         format_vspec_verbose(dref->vcp_version_cmdline));
       if (dref->dfr)
-         DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "dref->dfr->vspec = ",
+         DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "dref->dfr->vspec = %s",
                         format_vspec_verbose(dref->dfr->vspec));
       else
          DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "dref->dfr is null");
