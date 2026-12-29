@@ -407,7 +407,6 @@ parse_vcp_segment(
 
    char * pos = start;
    char * end = start + len;
-   DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Parsing: |%.*s|", len, start);
    Byte   cur_feature_id = 0x00; // initialization logically unnecessary, but o.w. get warning
    bool   valid_feature;
    int    value_len = 0;         // initialization logically unnecessary, but o.w. get warning
@@ -891,6 +890,12 @@ parse_capabilities(
       rpt_hex_dump((Byte*)buf_start, buf_len, 1);
    }
    
+   // left trim white space
+   while ( buf_len > 0 && *buf_start == ' ') {
+      buf_start++;
+      buf_len--;
+   }
+
    // right trim white space
    while ( buf_len > 0 && *(buf_start+buf_len-1) == ' ') {
       buf_len--;
