@@ -104,7 +104,7 @@ emit_init_tracing_error(
    char buffer[200];
    vsnprintf(buffer, 200, format, args);
    va_end(args);
-   g_ptr_array_add(errinfo_accumulator, errinfo_new(errcode, func, buffer));
+   g_ptr_array_add(errinfo_accumulator, errinfo_new(errcode, func, "%s", buffer));
 }
 
 
