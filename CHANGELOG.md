@@ -287,6 +287,8 @@ minor bug fixes for specific situations.
   characters.  Without an EDID line, the monitor is now selected by 
   manufacturer, model, and serial number.  An invalid EDID is reported as an 
   error.
+- A function name containing a "%" specified on a tracing option, e.g.
+  ***--trcfunc***, could cause a segfault if the function was not found.
 
 ### Shared Library
 
