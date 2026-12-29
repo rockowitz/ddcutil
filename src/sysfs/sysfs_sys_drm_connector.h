@@ -57,7 +57,7 @@ typedef struct {
 GPtrArray*          get_sys_drm_connectors(bool rescan);
 void                report_sys_drm_connectors(bool verbose, int depth);
 Sys_Drm_Connector * find_sys_drm_connector(int busno, Byte * raw_edid, const char * connector_name);
-Sys_Drm_Connector * find_sys_drm_connector_by_connector_id(int connector_number);
+Sys_Drm_Connector * find_sys_drm_connector_by_connector_id(const char * card_name, int connector_id);
 Sys_Drm_Connector * find_sys_drm_connector_by_connector_identifier(Drm_Connector_Identifier dci);
 void                free_sys_drm_connector(void * conninfo);
 Sys_Drm_Connector * find_sys_drm_connector_by_edid(Byte * raw_edid);
@@ -67,7 +67,7 @@ bool                all_sys_drm_connectors_have_connector_id(bool rescan);
 Bit_Set_256         buses_having_edid_from_sys_drm_connectors(bool rescan);
 char *              find_drm_connector_name_by_busno(int busno);
 char *              get_drm_connector_name_by_edid(Byte * edid_bytes);
-char *              get_drm_connector_name_by_connector_id(int connector_id);
+char *              get_drm_connector_name_by_connector_id(const char * card_name, int connector_id);
 Sys_Drm_Connector * find_sys_drm_connector_by_connector_name(const char * name);
 Sys_Drm_Connector * find_sys_drm_connector_by_busno(int busno);
 #ifdef MAINTAINED_CONNECTOR_ARRAY

@@ -114,6 +114,31 @@ static void test_remove_moves_record(void) {
 }
 
 
+/** A connector id is unique only within one card, so the lookup by connector
+ *  id must also match the card.  Leaves all_i2c_buses empty.
+ */
+static void test_find_by_card_and_connector_id(void) {
+   I2C_Bus_Info * b11 = i2c_new_bus_info(11);
+   I2C_Bus_Info * b12 = i2c_new_bus_info(12);
+   b11->drm_connector_name = g_strdup("card0-DP-1");
+   b11->drm_connector_id   = 100;
+   b12->drm_connector_name = g_strdup("card1-HDMI-A-1");
+   b12->drm_connector_id   = 100;   // same id, other card
+   CK(i2c_add_businfo(b11) == true);
+   CK(i2c_add_businfo(b12) == true);
+
+   CK(i2c_find_businfo_by_drm_connector_id("card0", 100) == b11);
+   CK(i2c_find_businfo_by_drm_connector_id("card1", 100) == b12);
+   CK(i2c_find_businfo_by_drm_connector_id("card2", 100) == NULL);
+   CK(i2c_find_businfo_by_drm_connector_id("card1", 101) == NULL);
+   CK(i2c_find_businfo_by_drm_connector_id(NULL, 100) == b11);   // any card, first match
+
+   CK(i2c_remove_businfo(b11) == true);
+   CK(i2c_remove_businfo(b12) == true);
+   CK_INT(all_i2c_buses->len, 0);
+}
+
+
 /** i2c_discard_buses() empties all_i2c_buses without destroying it, and leaves
  *  removed_i2c_buses alone.  Leaving the removed records is intentional: a
  *  Display_Ref reaches its I2C_Bus_Info through dref->detail, so a removed
@@ -134,7 +159,7 @@ static void test_discard_empties_without_destroying(void) {
    // the lookups tolerate the emptied array rather than needing a NULL check
    CK(i2c_find_bus_info_by_busno(9) == NULL);
    CK(i2c_get_bus_info_by_index(0) == NULL);
-   CK(i2c_find_businfo_by_drm_connector_id(1234) == NULL);
+   CK(i2c_find_businfo_by_drm_connector_id("card0", 1234) == NULL);
 }
 
 
@@ -169,6 +194,7 @@ int main(int argc, char ** argv) {
    RUN(test_global_arrays_created_by_init);
    RUN(test_add_and_find);
    RUN(test_remove_moves_record);
+   RUN(test_find_by_card_and_connector_id);
    RUN(test_discard_empties_without_destroying);
    terminate_i2c_bus_base();     // frees both arrays; must not double free
 

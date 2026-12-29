@@ -165,27 +165,37 @@ int  i2c_find_bus_info_index_by_businfo(I2C_Bus_Info * businfo) {
 }
 
 
-/** Retrieves bus information by DRM connector id
+/** Retrieves bus information by DRM card and connector id
  *
- *  @param   drm_connector_id
+ *  A connector id is a DRM object id, unique only within one card, so with
+ *  more than one card the id alone can name connectors on several.  The card
+ *  is matched against the start of the connector name, e.g. card1-DP-1.
+ *
+ *  @param   card_name         DRM card, e.g. "card1", or NULL to match any card
+ *  @param   drm_connector_id  connector id on that card
  *
  *  @return  pointer to I2C_Bus_Info struct for the bus,\n
  *           NULL if not found
  */
-I2C_Bus_Info * i2c_find_businfo_by_drm_connector_id(int drm_connector_id) {
+I2C_Bus_Info * i2c_find_businfo_by_drm_connector_id(const char * card_name, int drm_connector_id) {
    bool debug = false;
-   DBGMSF(debug, "Starting. drm_connector_id=%d", drm_connector_id);
+   DBGMSF(debug, "Starting. card_name=%s, drm_connector_id=%d", card_name, drm_connector_id);
 
+   char * card_prefix = (card_name) ? g_strdup_printf("%s-", card_name) : NULL;
    I2C_Bus_Info * result = NULL;
    g_mutex_lock(&all_i2c_buses_mutex);
    for (int ndx = 0; ndx < all_i2c_buses->len; ndx++) {
       I2C_Bus_Info * businfo = g_ptr_array_index(all_i2c_buses, ndx);
-      if (businfo->drm_connector_id == drm_connector_id) {
+      if (businfo->drm_connector_id == drm_connector_id &&
+          (!card_prefix || (businfo->drm_connector_name &&
+                            str_starts_with(businfo->drm_connector_name, card_prefix))))
+      {
          result = businfo;
          break;
       }
    }
    g_mutex_unlock(&all_i2c_buses_mutex);
+   g_free(card_prefix);
 
    DBGMSF(debug, "Done.     Returning: %p", result);
    return result;

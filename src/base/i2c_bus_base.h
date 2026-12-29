@@ -27,7 +27,7 @@ int              i2c_find_bus_info_index_in_gptrarray_by_busno(GPtrArray * buses
 // Bus Info retrieval
 I2C_Bus_Info *   i2c_get_bus_info_by_index(guint busndx);
 I2C_Bus_Info *   i2c_find_bus_info_by_busno(int busno);
-I2C_Bus_Info *   i2c_find_businfo_by_drm_connector_id(int drm_connector_id);
+I2C_Bus_Info *   i2c_find_businfo_by_drm_connector_id(const char * card_name, int drm_connector_id);
 int              i2c_find_bus_info_index_by_busno(int busno);
 int              i2c_find_bus_info_index_by_businfo(I2C_Bus_Info * businfo);
 

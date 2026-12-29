@@ -457,25 +457,42 @@ find_sys_drm_connector(int busno, Byte * edid, const char * connector_name) {
 }
 
 
+/** Searches for a Sys_Drm_Connector instance by DRM card and connector id.
+ *
+ *  A connector id is a DRM object id, unique only within one card, so with
+ *  more than one card the id alone can name connectors on several.  The card
+ *  is matched against the start of the connector name, e.g. card1-DP-1.
+ *
+ *  @param  card_name     DRM card, e.g. "card1", or NULL to match any card
+ *  @param  connector_id  connector id on that card
+ *  @return pointer to instance, NULL if not found
+ */
 Sys_Drm_Connector *
-find_sys_drm_connector_by_connector_id(int connector_id) {
+find_sys_drm_connector_by_connector_id(const char * card_name, int connector_id) {
    bool debug = false;
-   DBGTRC_STARTING(debug, DDCA_TRC_I2C, "connector_id=%d", connector_id);
+   DBGTRC_STARTING(debug, DDCA_TRC_I2C, "card_name=%s, connector_id=%d", card_name, connector_id);
+   char * card_prefix = (card_name) ? g_strdup_printf("%s-", card_name) : NULL;
    g_rec_mutex_lock(&sys_drm_connectors_mutex);
    GPtrArray * connectors = get_sys_drm_connectors(/*rescan=*/ false);
    assert(connectors);
    Sys_Drm_Connector * result = NULL;
    for (int ndx = 0; ndx < connectors->len; ndx++) {
       Sys_Drm_Connector * cur = g_ptr_array_index(connectors, ndx);
-      if (cur->connector_id < 0)  // driver does not set connector number, need only check once
-         break;
-      if (cur->connector_id == connector_id) {
+      // A connector whose driver does not publish connector_id is skipped rather
+      // than ending the search: with cards on different drivers, a later card
+      // can publish ids although an earlier one does not.
+      if (cur->connector_id < 0)
+         continue;
+      if (cur->connector_id == connector_id &&
+          (!card_prefix || str_starts_with(cur->connector_name, card_prefix)))
+      {
          DBGTRC(debug, DDCA_TRC_NONE, "Matched");
          result = cur;
          break;
       }
    }
    g_rec_mutex_unlock(&sys_drm_connectors_mutex);
+   g_free(card_prefix);
    DBGTRC_DONE(debug, DDCA_TRC_I2C, "Returning: %p", (void*) result);
    return result;
 }
@@ -770,9 +787,10 @@ char * get_drm_connector_name_by_edid(Byte * edid_bytes) {
 }
 
 
-/** Returns the name of the DRM connector having a given connector id.
+/** Returns the name of the DRM connector having a given card and connector id.
  *
- *  @param  connector_id  DRM connector id
+ *  @param  card_name     DRM card, e.g. "card1", or NULL to match any card
+ *  @param  connector_id  DRM connector id, unique only within its card
  *  @return connector name, caller must free; NULL if not found
  *
  *  @remark
@@ -780,12 +798,12 @@ char * get_drm_connector_name_by_edid(Byte * edid_bytes) {
  *  #Sys_Drm_Connector pointer of their own.  The name is copied while the
  *  lock is held, so what comes back cannot be freed underneath the caller.
  */
-char * get_drm_connector_name_by_connector_id(int connector_id) {
+char * get_drm_connector_name_by_connector_id(const char * card_name, int connector_id) {
    bool debug = false;
-   DBGTRC_STARTING(debug, TRACE_GROUP, "connector_id=%d", connector_id);
+   DBGTRC_STARTING(debug, TRACE_GROUP, "card_name=%s, connector_id=%d", card_name, connector_id);
    char * result = NULL;
    g_rec_mutex_lock(&sys_drm_connectors_mutex);
-   Sys_Drm_Connector * connector_rec = find_sys_drm_connector_by_connector_id(connector_id);
+   Sys_Drm_Connector * connector_rec = find_sys_drm_connector_by_connector_id(card_name, connector_id);
    if (connector_rec)
       result = g_strdup(connector_rec->connector_name);
    g_rec_mutex_unlock(&sys_drm_connectors_mutex);

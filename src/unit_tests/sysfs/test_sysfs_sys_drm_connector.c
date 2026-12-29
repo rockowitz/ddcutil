@@ -202,22 +202,28 @@ int main(int argc, char ** argv) {
 
    Sys_Drm_Connector * c1 = make_connector("card0-DP-1",     3, 10, edid1);
    Sys_Drm_Connector * c2 = make_connector("card0-HDMI-A-1", 5, 11, NULL);   // no EDID: not connected
+   Sys_Drm_Connector * c4 = make_connector("card1-HDMI-A-1", 8, 10, NULL);   // c1's id, other card
    Sys_Drm_Connector * c3 = make_connector("card1-DP-1",     7, -1, edid2);  // no connector_id
 
    sys_drm_connectors = g_ptr_array_new_with_free_func(free_sys_drm_connector);
    g_ptr_array_add(sys_drm_connectors, c1);
    g_ptr_array_add(sys_drm_connectors, c2);
    g_ptr_array_add(sys_drm_connectors, c3);
+   g_ptr_array_add(sys_drm_connectors, c4);   // after c3: the id search must skip c3, not stop
 
    // find_sys_drm_connector_by_busno
    CK(find_sys_drm_connector_by_busno(3) == c1);
    CK(find_sys_drm_connector_by_busno(5) == c2);
    CK(find_sys_drm_connector_by_busno(9999) == NULL);
 
-   // find_sys_drm_connector_by_connector_id (stops at first entry with
-   // connector_id < 0, matching the real function's early-break semantics)
-   CK(find_sys_drm_connector_by_connector_id(10) == c1);
-   CK(find_sys_drm_connector_by_connector_id(11) == c2);
+   // find_sys_drm_connector_by_connector_id (skips entries with connector_id < 0)
+   CK(find_sys_drm_connector_by_connector_id(NULL, 10) == c1);      // any card, first match
+   CK(find_sys_drm_connector_by_connector_id(NULL, 11) == c2);
+   // a connector id is unique only within its card
+   CK(find_sys_drm_connector_by_connector_id("card0", 10) == c1);
+   CK(find_sys_drm_connector_by_connector_id("card1", 10) == c4);
+   CK(find_sys_drm_connector_by_connector_id("card1", 11) == NULL);
+   CK(find_sys_drm_connector_by_connector_id("card2", 10) == NULL);
 
    // find_sys_drm_connector_by_connector_name
    CK(find_sys_drm_connector_by_connector_name("card0-DP-1") == c1);
@@ -250,6 +256,12 @@ int main(int argc, char ** argv) {
    CK_STR(name, "card0-DP-1");
    free(name);
 
+   // get_drm_connector_name_by_connector_id
+   name = get_drm_connector_name_by_connector_id("card1", 10);
+   CK_STR(name, "card1-HDMI-A-1");
+   free(name);
+   CK(get_drm_connector_name_by_connector_id("card2", 10) == NULL);
+
    // all_sys_drm_connectors_have_connector_id(false): does not rescan
    CK(!all_sys_drm_connectors_have_connector_id(false));   // c3 has connector_id == -1
    c3->connector_id = 12;
@@ -272,7 +284,7 @@ int main(int argc, char ** argv) {
    free_sys_drm_connector(standalone);
    free_sys_drm_connector(NULL);   // must not crash
 
-   free_sys_drm_connectors();   // frees c1, c2, c3 and the array; resets global to NULL
+   free_sys_drm_connectors();   // frees c1, c2, c3, c4 and the array; resets global to NULL
    CK(sys_drm_connectors == NULL);
 
 #ifdef MAINTAINED_CONNECTOR_ARRAY

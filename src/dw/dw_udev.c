@@ -485,8 +485,8 @@ STATIC void dbgrpt_interpreted_udev_event_detail(Udev_Event_Detail * detail, int
    if (detail->prop_connector) {
       int connector_id = 0;
       if (str_to_int(detail->prop_connector, &connector_id, 10)) {
-         char *         cname   = get_drm_connector_name_by_connector_id(connector_id);
-         I2C_Bus_Info * businfo = i2c_find_businfo_by_drm_connector_id(connector_id);
+         char *         cname   = get_drm_connector_name_by_connector_id(detail->sysname, connector_id);
+         I2C_Bus_Info * businfo = i2c_find_businfo_by_drm_connector_id(detail->sysname, connector_id);
 #ifdef READ_DPCD_ON_UDEV_EVENT
          connector_name = (cname) ? g_strdup(cname) : NULL;
 #endif
@@ -653,11 +653,11 @@ bool dw_udev_watch(int watch_loop_millisec, int * event_busno_loc) {
                         // The name can still be stale, the array being whatever the last
                         // scan found.  That is tolerable here because it is only logged;
                         // if it is ever used for more than that, search sysfs directly.
-                        conn_name = get_drm_connector_name_by_connector_id(ival);
+                        conn_name = get_drm_connector_name_by_connector_id(detail->sysname, ival);
                         if (conn_name)
                             connector_msg2 = g_strdup_printf("prop_connector = %d -> %s",
                                   ival, conn_name);
-                        businfo = i2c_find_businfo_by_drm_connector_id(ival);
+                        businfo = i2c_find_businfo_by_drm_connector_id(detail->sysname, ival);
                         if (businfo) {
                            connector_msg = g_strdup_printf(
                                "prop_connector = %d -> /dev/i2c-%d",
