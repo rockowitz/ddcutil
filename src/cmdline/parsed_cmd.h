@@ -51,7 +51,7 @@ typedef enum {
    CMDID_C3            = 0x400000,
    CMDID_C4            = 0x800000,
 
-   CMDID_SETTINGS     =0x01000000,
+   CMDID_SETTINGS      = 0x01000000,
 } Cmd_Id_Type;
 
 typedef enum {
@@ -198,7 +198,8 @@ typedef enum {
    CMD_FLAG2_I14_SET        = 0x20000000000000,
    CMD_FLAG2_I15_SET        = 0x40000000000000,
    CMD_FLAG2_I16_SET        = 0x80000000000000,
-   CMD_FLAG2_I17_SET        = 0x100000000000000,
+   CMD_FLAG2_I17_SET      = 0x0100000000000000,
+
    CMD_FLAG2_FL1_SET      = 0x1000000000000000,
    CMD_FLAG2_FL2_SET      = 0x2000000000000000,
 
