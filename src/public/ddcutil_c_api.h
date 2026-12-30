@@ -1079,12 +1079,14 @@ ddca_report_parsed_capabilities(
  *  parsed capabilities record as a #DDCA_Feature_List
  *
  *  @param[in] parsed_caps  parsed capabilities
- *  @return bitfield of feature ids
  *  @since 0.9.0
+ *
+ *  @remark
+ *  Emits nothing if parsed_capabilities is NULL.
  */
 DDCA_Feature_List
 ddca_feature_list_from_capabilities(
-      DDCA_Capabilities * parsed_caps);
+      DDCA_Capabilities * parsed_capabilities);
 
 
 //
