@@ -93,6 +93,12 @@ public/ddcutil_types.h \
 public/ddcutil_c_api.h 
 endif
 
+# The top level Makefile has the rule that regenerates ddcutil_macros.h from
+# ddcutil_macros.h.in, but nothing there depends on it.  This rule lets the
+# $(HEADERS) dependency of all-am regenerate it.
+public/ddcutil_macros.h: $(srcdir)/public/ddcutil_macros.h.in $(top_builddir)/config.status
+	cd $(top_builddir) && $(SHELL) ./config.status src/public/ddcutil_macros.h
+
 # Notes: 
 # 1) Without -prune option, the following line fails because list of file is archived internally, get file not found errors after remove
 #	find $(top_distdir) -name ".deps" -exec rm -rf {} \;
