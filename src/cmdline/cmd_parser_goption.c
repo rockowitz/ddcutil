@@ -208,7 +208,7 @@ ignored_hiddev_arg_func(const    gchar* option_name,
    bool ok =  str_to_int(value, &ival, 10);
    // DBGMSG("ival=%d", ival);
    if (!ok || ival < 0 || ival >= BIT_SET_32_MAX) {
-      g_set_error(error, G_OPTION_ERROR, G_OPTION_ERROR_FAILED, "Invalid hiddev bus number: %s", value);
+      g_set_error(error, G_OPTION_ERROR, G_OPTION_ERROR_FAILED, "Invalid hiddev device number: %s", value);
       ok = false;
    }
    else
@@ -321,6 +321,10 @@ static bool parse_maxtrywork(char * maxtrywork, Parsed_Cmd * parsed_cmd, GPtrArr
 }
 
 
+// Initial value of the --display, --bus and --hiddev work variables, so that
+// an explicitly specified negative number is not mistaken for "not specified"
+#define SELECTOR_NOT_SET G_MININT
+
 static bool parse_display_identifier(
       Parsed_Cmd *  parsed_cmd,
       GPtrArray *   errmsgs,
@@ -361,13 +365,23 @@ static bool parse_display_identifier(
 #endif
    }
 
-   if (buswork >= 0) {
-      parsed_cmd->dsel->busno = buswork;
+   if (buswork != SELECTOR_NOT_SET) {
+      if (buswork < 0) {
+         EMIT_PARSER_ERROR(errmsgs, "Invalid I2C bus number: %d", buswork);
+         parsing_ok = false;
+      }
+      else
+         parsed_cmd->dsel->busno = buswork;
    }
 
-   if (hidwork >= 0) {
+   if (hidwork != SELECTOR_NOT_SET) {
 #ifdef ENABLE_USB
-      parsed_cmd->dsel->hiddev_devno = hidwork;
+      if (hidwork < 0) {
+         EMIT_PARSER_ERROR(errmsgs, "Invalid hiddev device number: %d", hidwork);
+         parsing_ok = false;
+      }
+      else
+         parsed_cmd->dsel->hiddev_devno = hidwork;
 #else
       EMIT_PARSER_ERROR(errmsgs,
             "ddcutil not built with support for USB connected monitors.  --hid option invalid.");
@@ -375,8 +389,13 @@ static bool parse_display_identifier(
 #endif
    }
 
-   if (dispwork >= 0) {
-      parsed_cmd->dsel->dispno = dispwork;
+   if (dispwork != SELECTOR_NOT_SET) {
+      if (dispwork < 0) {
+         EMIT_PARSER_ERROR(errmsgs, "Invalid display number: %d", dispwork);
+         parsing_ok = false;
+      }
+      else
+         parsed_cmd->dsel->dispno = dispwork;
    }
 
    if (edidwork) {
@@ -944,7 +963,7 @@ parse_command(
    gboolean process_id_trace_flag = false;
    const char * verify_expl   = (DEFAULT_SETVCP_VERIFY) ? "Verify the value set by setvcp (default)"
                                                         : "Verify the value set by setvcp";
-   const char * noverify_expl = (DEFAULT_SETVCP_VERIFY) ? "Do not verify the value by setvcp"
+   const char * noverify_expl = (DEFAULT_SETVCP_VERIFY) ? "Do not verify the value set by setvcp"
                                                         : "Do not verify the value set by setvcp (default)";
    gboolean verify_set_flag    = false;
    gboolean noverify_set_flag  = false;
@@ -1034,9 +1053,9 @@ parse_command(
    DDCA_Syslog_Level syslog_level0 = (parser_mode == MODE_DDCUTIL) ? DEFAULT_DDCUTIL_SYSLOG_LEVEL
                                                                   : DDCA_SYSLOG_NOT_SET;
    char *   syslog_work     = NULL;
-   gint     buswork         = -1;
-   gint     hidwork         = -1;
-   gint     dispwork        = -1;
+   gint     buswork         = SELECTOR_NOT_SET;
+   gint     hidwork         = SELECTOR_NOT_SET;
+   gint     dispwork        = SELECTOR_NOT_SET;
    char *   maxtrywork      = NULL;
 // char *   trace_destination = NULL;
    gboolean trace_to_syslog_flag      = false;
@@ -1090,6 +1109,9 @@ parse_command(
    gint     resume_after_sleep_ms_work = -1;
    gint     max_setvcp_and_verify_tries_work = -1;   // -1: not specified
    gint     eacces_retry_ms_work = -1;
+   // G_OPTION_ARG_INT stores a gint, the Parsed_Cmd fields are int16_t
+   gint     i2c_bus_check_async_min_work = -1;
+   gint     ddc_check_async_min_work = -1;
 
    gboolean f1_flag         = false;
    gboolean f2_flag         = false;
@@ -1299,13 +1321,13 @@ parse_command(
       {"max-eacces-retry-ms",     '\0', G_OPTION_FLAG_HIDDEN,
                                          G_OPTION_ARG_INT, &eacces_retry_ms_work, eacces_retry_ms_expl, NULL},
       {"i2c-bus-checks-async-min",'\0', G_OPTION_FLAG_HIDDEN,
-                                         G_OPTION_ARG_INT, &parsed_cmd->i2c_bus_check_async_min, i2c_bus_check_async_expl, NULL},
+                                         G_OPTION_ARG_INT, &i2c_bus_check_async_min_work, i2c_bus_check_async_expl, NULL},
       {"ddc-checks-async-min",    '\0', G_OPTION_FLAG_HIDDEN,
-                                     G_OPTION_ARG_INT, &parsed_cmd->ddc_check_async_min, ddc_check_async_expl, NULL},
+                                     G_OPTION_ARG_INT, &ddc_check_async_min_work, ddc_check_async_expl, NULL},
       {"i2c-init-async-min",'\0', G_OPTION_FLAG_HIDDEN,
-         G_OPTION_ARG_INT, &parsed_cmd->i2c_bus_check_async_min, i2c_bus_check_async_expl, NULL},
+         G_OPTION_ARG_INT, &i2c_bus_check_async_min_work, i2c_bus_check_async_expl, NULL},
       {"ddc-init-async-min",    '\0', G_OPTION_FLAG_HIDDEN,
-         G_OPTION_ARG_INT, &parsed_cmd->ddc_check_async_min, ddc_check_async_expl, NULL},
+         G_OPTION_ARG_INT, &ddc_check_async_min_work, ddc_check_async_expl, NULL},
 
       {"lazy-sleep",  '\0', G_OPTION_FLAG_HIDDEN,
                             G_OPTION_ARG_NONE, &deferred_sleep_flag, "Delay sleeps if possible",  NULL},
@@ -1554,7 +1576,9 @@ parse_command(
 
    // DBG("Looking for --hh...");
    Null_Terminated_String_Array temp_argv = ntsa_copy(argv, true);
-   int hh_ndx = ntsa_find(temp_argv, "--hh");
+   // --hh shows help, which ends the process, so only for ddcutil.
+   // For libddcutil it is parsed as an option and rejected below.
+   int hh_ndx = (parser_mode == MODE_DDCUTIL) ? ntsa_find(temp_argv, "--hh") : -1;
    if (hh_ndx >= 0) {
       DBGF(debug, "--hh found");
       hidden_help_flag = true;
@@ -1702,7 +1726,8 @@ parse_command(
    g_option_context_set_description(context, help_description);
    free(help_description);
 
-   g_option_context_set_help_enabled(context, true);
+   // GOption help output ends the process, which libddcutil must not do to its client
+   g_option_context_set_help_enabled(context, parser_mode == MODE_DDCUTIL);
    /* From g_option_parse_documentation():
       If the parsing is successful, any parsed arguments are removed from the
       array and argc and argv are updated accordingly.
@@ -1790,6 +1815,18 @@ parse_command(
    }
 
 #undef LIBDDCUTIL_ONLY_OPTION
+
+   // --version and --hh end the process, which libddcutil must not do to its client
+   if (parser_mode == MODE_LIBDDCUTIL) {
+      if (version_flag) {
+         EMIT_PARSER_ERROR(errmsgs, "ddcutil only option: --version");
+         parsing_ok = false;
+      }
+      if (hidden_help_flag) {
+         EMIT_PARSER_ERROR(errmsgs, "ddcutil only option: --hh");
+         parsing_ok = false;
+      }
+   }
 
 #define SET_CMDFLAG(_bit, _flag) \
    do { \
@@ -2110,7 +2147,7 @@ parse_command(
          }
          else {
             // DBGMSG("vid = 0x%04x, pid=0x%04x", vid, pid);
-            uint32_t ignored_vid_pid1= vid << 16 | pid;
+            uint32_t ignored_vid_pid1= (uint32_t) vid << 16 | pid;
             // DBGMSG("ignored_vid_pid1 = 0x%08x", ignored_vid_pid1);
             if (parsed_cmd->ignored_usb_vid_pid_ct < IGNORED_VID_PID_MAX)
                parsed_cmd->ignored_usb_vid_pids[parsed_cmd->ignored_usb_vid_pid_ct++]
@@ -2176,7 +2213,7 @@ parse_command(
       }
    }
 
-   if (version_flag) {
+   if (version_flag && parser_mode == MODE_DDCUTIL) {
       const char * version = get_full_ddcutil_version();
       const char * prefix = (output_level > DDCA_OL_TERSE) ? "ddcutil " : "";
       printf("%s%s\n", prefix, version);
@@ -2196,24 +2233,24 @@ parse_command(
 
 #ifdef WATCH_DISPLAYS
 #ifdef USE_X11
-   if (xevent_watch_loop_millis_work <= 0) {
+   if (xevent_watch_loop_millis_work <= 0 || xevent_watch_loop_millis_work > G_MAXUINT16) {
       EMIT_PARSER_ERROR(errmsgs,
-            "--xevent-watch-loop-millisec not a positive number: %d", xevent_watch_loop_millis_work);
+            "--xevent-watch-loop-millisec not a positive number <= %d: %d", G_MAXUINT16, xevent_watch_loop_millis_work);
       parsing_ok = false;
    }
    else
       parsed_cmd->xevent_watch_loop_millisec = (uint16_t) xevent_watch_loop_millis_work;
 #endif
 
-   if (poll_watch_loop_millis_work <= 0) {
+   if (poll_watch_loop_millis_work <= 0 || poll_watch_loop_millis_work > G_MAXUINT16) {
       EMIT_PARSER_ERROR(errmsgs,
-            "--poll-watch-loop-millisec not a positive number: %d", poll_watch_loop_millis_work);
+            "--poll-watch-loop-millisec not a positive number <= %d: %d", G_MAXUINT16, poll_watch_loop_millis_work);
       parsing_ok = false;
    }
    else
       parsed_cmd->poll_watch_loop_millisec = (uint16_t) poll_watch_loop_millis_work;
 #endif
-   if (resume_after_sleep_ms_work < -1) {
+   if (resume_after_sleep_ms_work < -1 || resume_after_sleep_ms_work > G_MAXINT16) {
       EMIT_PARSER_ERROR(errmsgs,
             "--pause-after-resume-ms not a valid value: %d", resume_after_sleep_ms_work);
       parsing_ok = false;
@@ -2230,13 +2267,29 @@ parse_command(
    }
    else if (max_setvcp_and_verify_tries_work != -1)
       parsed_cmd->max_setvcp_and_verify_tries = max_setvcp_and_verify_tries_work;
-   if (eacces_retry_ms_work < -1) {
+   if (eacces_retry_ms_work < -1 || eacces_retry_ms_work > G_MAXINT16) {
       EMIT_PARSER_ERROR(errmsgs,
             "--max-eacces-retry-ms not a valid value: %d", eacces_retry_ms_work);
       parsing_ok = false;
    }
    else
       parsed_cmd->eacces_retry_ms = (int16_t) eacces_retry_ms_work;
+
+   if (i2c_bus_check_async_min_work < -1 || i2c_bus_check_async_min_work > G_MAXINT16) {
+      EMIT_PARSER_ERROR(errmsgs,
+            "--i2c-bus-checks-async-min not a valid value: %d", i2c_bus_check_async_min_work);
+      parsing_ok = false;
+   }
+   else
+      parsed_cmd->i2c_bus_check_async_min = (int16_t) i2c_bus_check_async_min_work;
+
+   if (ddc_check_async_min_work < -1 || ddc_check_async_min_work > G_MAXINT16) {
+      EMIT_PARSER_ERROR(errmsgs,
+            "--ddc-checks-async-min not a valid value: %d", ddc_check_async_min_work);
+      parsing_ok = false;
+   }
+   else
+      parsed_cmd->ddc_check_async_min = (int16_t) ddc_check_async_min_work;
 
    // All options processed.  Check for consistency, set defaults
 
