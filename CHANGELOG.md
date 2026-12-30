@@ -236,7 +236,9 @@ minor bug fixes for specific situations.
   type. (Broken since release 2.0.0.)
 - An invalid monitor model id given to option ***--ignore-mmid*** (or
   ***--disable-ddc***) was reported as only the model id, without the
-  explanation "Invalid mmid". (Broken since release 2.2.0.)
+  explanation "Invalid mmid". (Broken since release 2.2.0.)  A model id with an
+  empty product code, or one too large for an int, caused an assertion failure,
+  and a product code from 65536 up was truncated to 16 bits.
 - The sample rule in /usr/share/ddcutil/data/60-ddcutil-usb.rules that uses
   command **chkusbmon** never matched, because **chkusbmon** always fails unless
   option ***--enable-usb*** is in effect.  The rule now specifies ***--enable-usb***.
@@ -314,6 +316,12 @@ minor bug fixes for specific situations.
     searched for in the current directory instead of in /etc.
   - The log summary never showed journalctl output as found, and showed dmesg
     as found when only journalctl output was.
+- A FEATURE_CODE greater than FF in a user defined feature file was not reported
+  as an error; only its low order byte was used.
+- With option ***--lazy-sleep*** and dynamic sleep disabled, a sleep longer than
+  2147 milliseconds (e.g. with a large ***--sleep-multiplier***) was skipped.
+- Writing a table feature value longer than 256 bytes sent the wrong offset in
+  the requests for bytes 256 and above.
 
 ### Shared Library
 
@@ -412,6 +420,17 @@ The released library file is libddcutil.so.5.6.3.
   **ddca_format_table_vcp_value_by_dref()**, and
   **ddca_get_current_display_sleep_multiplier()**.  They now return DDCRC_ARG.
   **ddca_report_parsed_capabilities()** now does nothing if passed NULL.
+- **ddca_enable_dynamic_sleep()**: If the library was initialized with dynamic
+  sleep disabled, e.g. libopts ***--disable-dynamic-sleep***, enabling it
+  caused an assertion failure at the next display I/O.
+- After **ddca_reset_stats()**, **ddca_show_stats()** still included earlier
+  sleep events in "Total sleep events".
+- **ddca_show_stats()** ignored the depth argument when reporting status code
+  counts, which it could read while another thread was updating them.
+- The description of a Linux errno value in a message could be overwritten by
+  another thread.
+- With option ***--profile-api***, the profile report issued a GLib-CRITICAL
+  message for a thread that had not yet completed a profiled API call.
 
 ### Building
 
