@@ -21,6 +21,7 @@
 #include "base/display_retry_data.h"    // temp circular
 #include "base/displays.h"
 #include "base/dsa2.h"
+#include "base/i2c_bus_base.h"
 #include "base/parms.h"
 #include "base/per_thread_data.h"
 #include "base/rtti.h"
@@ -470,7 +471,7 @@ void dbgrpt_per_display_data(Per_Display_Data * pdd, int depth) {
 
    // Maxtries history
    for (int retry_type = 0; retry_type < 4; retry_type++) {
-      char * buf = int_array_to_string( pdd->try_stats[retry_type].counters, MAX_MAX_TRIES+1);
+      char * buf = int_array_to_string( pdd->try_stats[retry_type].counters, MAX_MAX_TRIES+2);
       rpt_vstring(d1, "try_stats[%d=%-27s].counters = %s",
                       retry_type, retry_type_name(retry_type), buf);
       free(buf);
@@ -538,7 +539,16 @@ void pdd_apply_all_sorted(Pdd_Func func, void * arg) {
 
 // typedef void (*Pdd_Func)(Per_Display_Data * data, void * arg);
 void pdd_enable_dynamic_sleep(Per_Display_Data * pdd, void * arg) {
-   pdd->dsa2_enabled = true;
+   // As in pdd_init_pdd(), dynamic sleep applies only to I2C displays.
+   // If dsa2 was disabled when the pdd was created, it has no results table.
+   if (pdd->dpath.io_mode == DDCA_IO_I2C) {
+      if (!pdd->dsa2_data) {
+         I2C_Bus_Info * businfo = i2c_find_bus_info_by_busno(pdd->dpath.path.i2c_busno);
+         if (businfo && businfo->edid)   // dsa2 tables are keyed by EDID checksum
+            pdd->dsa2_data = dsa2_get_results_table_by_busno(pdd->dpath.path.i2c_busno, true);
+      }
+      pdd->dsa2_enabled = (pdd->dsa2_data != NULL);
+   }
 }
 void pdd_disable_dynamic_sleep(Per_Display_Data * pdd, void * arg) {
    pdd->dsa2_enabled = false;
