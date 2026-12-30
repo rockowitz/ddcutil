@@ -186,7 +186,7 @@ char * format_vspec_verbose(DDCA_MCCS_Version_Spec vspec) {
    else if ( vcp_version_eq(vspec, DDCA_VSPEC_UNKNOWN) )
       g_snprintf(private_buffer, 30, "Unknown (%d.%d)", vspec.major, vspec.minor);
    else
-      g_snprintf(private_buffer, 20, "%d.%d", vspec.major, vspec.minor);
+      g_snprintf(private_buffer, 30, "%d.%d", vspec.major, vspec.minor);
    DBGMSF(debug, "Returning: |%s|", private_buffer);
    return private_buffer;
 }
@@ -255,7 +255,7 @@ char * vcp_version_id_name(DDCA_MCCS_Version_Id version_id) {
  */
 DDCA_MCCS_Version_Spec parse_vspec(char * s) {
    DDCA_MCCS_Version_Spec vspec;
-   int ct = sscanf(s, "%hhd . %hhd", &vspec.major, &vspec.minor);
+   int ct = sscanf(s, "%hhu . %hhu", &vspec.major, &vspec.minor);
    if (ct != 2 || vspec.major > 3 || vspec.minor > 2) {
       vspec = DDCA_VSPEC_UNKNOWN;
    }
