@@ -30,6 +30,21 @@
 #include "subprocess_util.h"
 
 
+/** Checks whether a line of output is the shell's message that a command
+ *  was not found, e.g. "sh: 1: xyz: not found" (dash) or
+ *  "sh: line 1: xyz: command not found" (bash).
+ *
+ *  popen() runs the command using /bin/sh, so the message starts with "sh: ".
+ *  Command output that merely ends in "not found" is not matched.
+ *
+ *  @param  line  line of output, without trailing newline
+ *  @return true if the line is a command not found message
+ */
+static bool is_shell_not_found_msg(const char * line) {
+   return str_starts_with(line, "sh: ") && str_ends_with(line, "not found");
+}
+
+
 /** Executes a shell command and writes the output to the current report destination
  * or to stdout.
  *
@@ -73,7 +88,7 @@ bool execute_shell_cmd_rpt(const char * shell_cmd, int depth) {
           else
              DBG("Zero length line");
           if (first_line) {
-             if (str_ends_with(a_line, "not found")) {
+             if (is_shell_not_found_msg(a_line)) {
                 // printf("(%s) found \"not found\"\n", __func__);
                 ok = false;
                 break;
@@ -166,7 +181,7 @@ GPtrArray * execute_shell_cmd_collect1(
              a_line[strlen(a_line)-1] = '\0';
           DBGF(debug, "a_line = |%s|\n", a_line);
           if (first_line) {
-             if (str_ends_with(a_line, "not found")) {
+             if (is_shell_not_found_msg(a_line)) {
                 // printf("(%s) found \"not found\"\n", __func__);
                 ok = false;
                 if (emsg_loc)
@@ -188,6 +203,8 @@ GPtrArray * execute_shell_cmd_collect1(
     }
     if (!ok) {
        // g_ptr_array_free(result, true);
+       if (!collector)       // allocated here, o.w. the caller's
+          g_ptr_array_free(result, true);
        result = NULL;
     }
     free(cmdbuf);
@@ -222,7 +239,10 @@ GPtrArray * execute_shell_cmd_collect0(const char * shell_cmd, GPtrArray* collec
  */
 GPtrArray * execute_shell_cmd_collect(const char * shell_cmd) {
    GPtrArray * lines = g_ptr_array_new_with_free_func(g_free);
-   return execute_shell_cmd_collect0(shell_cmd, lines);
+   GPtrArray * result = execute_shell_cmd_collect0(shell_cmd, lines);
+   if (!result)
+      g_ptr_array_free(lines, true);
+   return result;
 }
 
 // TODO factor out variant of execute_cmd_collect_with_filter()
