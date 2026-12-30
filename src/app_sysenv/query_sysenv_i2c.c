@@ -3,7 +3,7 @@
  * Check I2C devices using directly coded I2C calls
  */
 
-// Copyright (C) 2014-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** \cond */
@@ -123,14 +123,12 @@ Public_Status_Code try_single_getvcp_call(
 retry_write:
    rpt_vstring(depth, "Sending Get VCP Feature Command request packet: %s", hexstring_t(ddc_cmd_bytes+1, writect));
    rc = invoke_i2c_writer(fh, 0x37, writect, ddc_cmd_bytes+1);
-   if (rc < 0) {
-      int errsv = errno;
-      DBGMSF(debug, "write failed, errno=%s", linux_errno_desc(errsv));
-      if (is_nvidia_einval_bug(i2c_get_io_strategy_id(), busno, -errsv)) {
+   if (rc < 0) {    // rc is the negative errno value
+      DBGMSF(debug, "write failed, errno=%s", linux_errno_desc(-rc));
+      if (is_nvidia_einval_bug(i2c_get_io_strategy_id(), busno, rc)) {
          DBGMSG("Retrying with file io");
          goto retry_write;
       }
-      rc = -errsv;
       goto bye;
    }
    usleep(50000);
@@ -141,8 +139,7 @@ retry_write:
 retry_read:
    rpt_vstring(depth, "Reading Get Feature Reply response packet");
    rc = invoke_i2c_reader(fh, 0x37, false, readct, ddc_response_bytes+1);
-   if (rc < 0) {
-      rc = -errno;
+   if (rc < 0) {    // rc is the negative errno value
       DBGMSF(debug, "read failed, errno=%s", linux_errno_desc(-rc));
       if (is_nvidia_einval_bug(i2c_get_io_strategy_id(), busno, rc)) {
          DBGMSG("Retrying with file io");
@@ -255,7 +252,7 @@ static bool simple_ioctl_read_edid(
          edid_buf[0] = 0x00;
          rc = i2c_ioctl_writer(fd, 0x50, 1, edid_buf);
          if (rc < 0) {
-            rpt_vstring(depth, "write of 1 byte failed, errno = %s", linux_errno_desc(errno));
+            rpt_vstring(depth, "write of 1 byte failed, errno = %s", linux_errno_desc(-rc));
             rpt_label(depth, "Continuing");
          }
       }
@@ -263,7 +260,7 @@ static bool simple_ioctl_read_edid(
                     read_size, edid_buf);
       rc = i2c_ioctl_reader(fd, 0x50, false, read_size, edid_buf);
       if (rc < 0) {
-         rpt_vstring(depth,"read failed. errno = %s", linux_errno_desc(errno));
+         rpt_vstring(depth,"read failed. errno = %s", linux_errno_desc(-rc));
       }
       else {
          rpt_hex_dump(edid_buf, read_size, depth+1);
@@ -420,7 +417,7 @@ void raw_scan_i2c_devices(Env_Accumulator * accum) {
                }
                else {
                   rpt_vstring(d2, "Unable to parse EDID");
-                  if (tryctr < maxtries)
+                  if (tryctr < maxtries-1)
                      rpt_label(d2, "Retrying read EDID");
                }
             }
