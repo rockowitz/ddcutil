@@ -94,7 +94,7 @@ typedef struct ddca_error_detail {
 // Initialization
 //
 
-//! Options passed to #ddca_init()
+//! Options passed to #ddca_init2() and #ddca_init()
 typedef enum {
    DDCA_INIT_OPTIONS_NONE                  = 0,
    DDCA_INIT_OPTIONS_DISABLE_CONFIG_FILE   = 1,  ///< Do not process configuration file
@@ -189,7 +189,7 @@ typedef enum {
  * typically as specified by the user.
  *
  * It can take several forms:
- * - the display number assigned by **dccutil**
+ * - the display number assigned by **ddcutil**
  * - an I2C bus number
  * - an ADL (adapter index, display index) pair (deprecated)
  * - a  USB (bus number, device number) pair or USB device number
@@ -210,10 +210,10 @@ typedef void * DDCA_Display_Identifier;
  *
  * @remark
  * When libddcutil is started, it detects all connected monitors and creates
- * a persistent #DDCA_DisplayRef for each.
+ * a persistent #DDCA_Display_Ref for each.
  * @remark
  * A #DDCA_Display_Ref can be obtained in 2 ways:
- * - From the DDCA_Display_List returned by #ddca_get_display_info_list2()
+ * - From the #DDCA_Display_Info_List returned by #ddca_get_display_info_list2()
  * - Searching based on #DDCA_Display_Identifier using #ddca_get_display_ref()
  * @remark
  * If a monitor is disconnected and then reconnected, a new #DDCA_Display_Ref is created
@@ -289,8 +289,8 @@ typedef enum {
    DDCA_SUBSET_UNSET = 0,      ///< No subset selected
    DDCA_SUBSET_KNOWN,          ///< All features defined in a MCCS spec
    DDCA_SUBSET_COLOR,          ///< Color related features
-   DDCA_SUBSET_PROFILE,        ///< Features saved and restored by loadvcp/setvcp
-   DDCA_SUBSET_MFG,            ///< Feature codes reserved for manufacturer use (0x0e..0xff)
+   DDCA_SUBSET_PROFILE,        ///< Features saved and restored by dumpvcp/loadvcp
+   DDCA_SUBSET_MFG,            ///< Feature codes reserved for manufacturer use (0xe0..0xff)
    DDCA_SUBSET_CAPABILITIES,   ///< Feature codes specified in capabilities string
    DDCA_SUBSET_SCAN,            ///< All feature codes other than known write-only or table
    DDCA_SUBSET_CUSTOM
@@ -397,9 +397,10 @@ typedef struct {
  * @remark
  * Exactly 1 of #DDCA_RO, #DDCA_WO, #DDCA_RW is set.
  * @remark
- * Flags #DDCA_STD_CONT, #DDCA_COMPLEX_CONT, #DDCA_SIMPLE_NC, #DDCA_COMPLEX_NC,
- * #DDCA_WO_NC, #DDCA_NORMAL_TABLE, #DDCA_WO_TABLE refine  the C/NC/TABLE categorization
- * of the VESA MCCS specification.  Exactly 1 of these bits is set.
+ * Flags #DDCA_STD_CONT, #DDCA_COMPLEX_CONT, #DDCA_SIMPLE_NC, #DDCA_EXTENDED_NC,
+ * #DDCA_COMPLEX_NC, #DDCA_NC_CONT, #DDCA_WO_NC, #DDCA_NORMAL_TABLE, #DDCA_WO_TABLE
+ * refine the C/NC/TABLE categorization of the VESA MCCS specification.
+ * Exactly 1 of these bits is set.
  */
 ///@{
 
@@ -416,7 +417,7 @@ typedef uint16_t DDCA_Version_Feature_Flags;
 #define DDCA_WRITABLE     (DDCA_WO | DDCA_RW)  /**< Feature is either RW or WO */
 
 // Further refine the C/NC/TABLE categorization of the MCCS spec
-// Exactly 1 of the following 8 bits is set
+// Exactly 1 of the following 9 bits is set
 #define DDCA_STD_CONT     0x0080       /**< Normal continuous feature */
 #define DDCA_COMPLEX_CONT 0x0040       /**< Continuous feature with special interpretation */
 #define DDCA_SIMPLE_NC    0x0020       /**< Non-continuous feature, having a defined list of values in byte SL */
@@ -478,7 +479,7 @@ struct {
    DDCA_MCCS_Version_Spec                vcp_version;    /**< MCCS version    */
    DDCA_Feature_Flags                    feature_flags;  /**< feature type description */
    DDCA_Feature_Value_Entry *            sl_values;      /**< valid when DDCA_SIMPLE_NC set */
-   void *                                unused;         /** no longer used, was latest_sl_values */
+   void *                                unused;         /**< no longer used, was latest_sl_values */
    char *                                feature_name;   /**< feature name */
    char *                                feature_desc;   /**< feature description */
    // possibly add pointers to formatting functions
@@ -509,7 +510,7 @@ struct {
    int                                  cmd_ct;          /**< number of command codes */
    uint8_t *                            cmd_codes;       /**< array of command codes */
    int                                  vcp_code_ct;     /**< number of features in vcp() field */
-   DDCA_Cap_Vcp *                       vcp_codes;       /**< array of pointers to structs describing each vcp code */
+   DDCA_Cap_Vcp *                       vcp_codes;       /**< array of structs describing each vcp code */
    int                                  msg_ct;
    char **                              messages;
 } DDCA_Capabilities;
@@ -669,7 +670,7 @@ typedef struct {
 
    // Once an event is received that possibly indicates a display change, libddcutil
    // repeatedly checks /sys/class/drm until the reported displays stabilize
-   uint16_t  initial_stabilization_millisec; /**< Delay before first_initialization check */
+   uint16_t  initial_stabilization_millisec; /**< Delay before first stabilization check */
    uint16_t  stabilization_poll_millisec;    /**< Polling interval between stabilization checks */
 
    // Interval at which to check that DDC has become enabled if it is not
