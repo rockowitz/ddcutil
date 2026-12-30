@@ -1,6 +1,6 @@
 // api_metadata.c
 
-// Copyright (C) 2018-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2018-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "config.h"
@@ -274,7 +274,7 @@ ddca_get_feature_list_by_dref(
                case DDCA_SUBSET_CAPABILITIES:
                   subset = VCP_SUBSET_NONE;
                   // Currently handled in ddcui
-                  DBGMSG("DDCA_SUBSET_CAPABILITIES -> VCP_SUBSET_NONE");
+                  DBGTRC_NOPREFIX(debug, TRACE_GROUP, "DDCA_SUBSET_CAPABILITIES -> VCP_SUBSET_NONE");
                   break;
                case DDCA_SUBSET_SCAN:
                   subset = VCP_SUBSET_SCAN;
@@ -282,7 +282,7 @@ ddca_get_feature_list_by_dref(
                case DDCA_SUBSET_CUSTOM:
                   subset = VCP_SUBSET_NONE;
                   // handled in ddcui
-                  DBGMSG("DDCA_SUBSET_CUSTOM -> VCP_SUBSET_NONE");
+                  DBGTRC_NOPREFIX(debug, TRACE_GROUP, "DDCA_SUBSET_CUSTOM -> VCP_SUBSET_NONE");
                   break;
                }
                DBGMSF(debug, "subset=%d=%s", subset, feature_subset_name( subset));
