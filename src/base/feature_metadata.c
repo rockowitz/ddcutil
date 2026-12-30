@@ -131,7 +131,7 @@ interpret_internal_feature_flags_symbolic_t(Internal_Feature_Flags flags) {
        flags & DDCA_EXTENDED_NC         ? "DDCA_EXTENDED_NC|"    : "",
        flags & DDCA_COMPLEX_NC          ? "DDCA_COMPLEX_NC|"     : "",
        flags & DDCA_NC_CONT             ? "DDCA_NC_CONT|"        : "",
-       flags & DDCA_WO_NC               ? "DDCA_WO_CONT|"        : "",
+       flags & DDCA_WO_NC               ? "DDCA_WO_NC|"          : "",
        flags & DDCA_NORMAL_TABLE        ? "DDCA_NORMAL_TABLE|"   : "",
        flags & DDCA_WO_TABLE            ? "DDCA_WO_TABLE|"       : "",
        // Other
@@ -204,7 +204,7 @@ interpret_internal_version_feature_flags_symbolic_t(Internal_Feature_Flags flags
        flags & DDCA_EXTENDED_NC         ? "DDCA_EXTENDED_NC|"    : "",
        flags & DDCA_COMPLEX_NC          ? "DDCA_COMPLEX_NC|"     : "",
        flags & DDCA_NC_CONT             ? "DDCA_NC_CONT|"        : "",
-       flags & DDCA_WO_NC               ? "DDCA_WO_CONT|"        : "",
+       flags & DDCA_WO_NC               ? "DDCA_WO_NC|"          : "",
        flags & DDCA_NORMAL_TABLE        ? "DDCA_NORMAL_TABLE|"   : "",
        flags & DDCA_WO_TABLE            ? "DDCA_WO_TABLE|"       : "",
        // Other
