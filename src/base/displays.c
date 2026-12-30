@@ -949,7 +949,10 @@ Display_Ref * copy_display_ref(Display_Ref * dref) {
       // do not set detail
       // do not set dfr
       // do not set actual_display
-      copy->actual_display_path = dref->actual_display_path;
+      if (dref->actual_display_path) {    // private copy, freed by free_display_ref()
+         copy->actual_display_path = calloc(1, sizeof(DDCA_IO_Path));
+         *copy->actual_display_path = *dref->actual_display_path;
+      }
       // dont set pdd
       copy->drm_connector = g_strdup(dref->drm_connector);
       copy->drm_connector_id = dref->drm_connector_id;
@@ -997,6 +1000,7 @@ DDCA_Status free_display_ref(Display_Ref * dref) {
             dfr_free(dref->dfr);
             free(dref->drm_connector);
             free(dref->communication_error_summary);
+            free(dref->actual_display_path);   // private copy
             g_mutex_clear(&dref->access_mutex);
             dref->marker[3] = 'x';
             free(dref);
@@ -1031,27 +1035,35 @@ DDCA_Status dref_lock(Display_Ref * dref) {
    int total_elapsed_millisec = 0;
    bool lock_succeeded = false;
    int trylock_ctr = 0;
-   while (!lock_succeeded && total_elapsed_millisec < max_wait_millisec) {
+   bool give_up = false;
+   while (!lock_succeeded && !give_up) {
       lock_succeeded = g_mutex_trylock(&(dref->access_mutex));
       trylock_ctr++;
       if (!lock_succeeded) {
-         if (total_elapsed_millisec == 0)
-            DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "dref %s is locked,  waiting ... ", dref_reprx_t(dref));
-         SLEEP_MILLIS_WITH_STATS(wait_interval_millisec);
-         total_elapsed_millisec += wait_interval_millisec;
-         wait_interval_millisec *= 2;
+         if (total_elapsed_millisec >= max_wait_millisec) {
+            give_up = true;      // trylock has been called after the final sleep
+         }
+         else {
+            if (total_elapsed_millisec == 0)
+               DBGTRC_NOPREFIX(true, DDCA_TRC_NONE, "dref %s is locked,  waiting ... ", dref_reprx_t(dref));
+            // do not sleep past max_wait_millisec
+            int sleep_millisec = MIN(wait_interval_millisec, max_wait_millisec - total_elapsed_millisec);
+            SLEEP_MILLIS_WITH_STATS(sleep_millisec);
+            total_elapsed_millisec += sleep_millisec;
+            wait_interval_millisec *= 2;
+         }
       }
    }
    DDCA_Status ddcrc = (lock_succeeded) ? 0 : DDCRC_LOCKED;
 
-   if (total_elapsed_millisec == 0)
+   if (!lock_succeeded)
+      DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "dref %s, max lock wait time exceeded, %d milliseconds, %d g_mutex_trylock() calls",
+            dref_reprx_t(dref), total_elapsed_millisec, trylock_ctr);
+   else if (total_elapsed_millisec == 0)
       DECORATED_SYSLOG(DDCA_SYSLOG_DEBUG, "dref %s, lock succeeded with no wait", dref_reprx_t(dref));
-   else if (total_elapsed_millisec < max_wait_millisec)
+   else
       DECORATED_SYSLOG(DDCA_SYSLOG_DEBUG, "dref %s, lock succeeded after %d milliseconds, %d g_mutex_trylock() calls",
               dref_reprx_t(dref), total_elapsed_millisec, trylock_ctr);
-   else
-      DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "dref %s, max lock wait time exceeded, %d milliseconds, %d g_mutex_trylock() calls",
-            dref_reprx_t(dref), max_wait_millisec, trylock_ctr);
 
    DBGTRC_RET_DDCRC(debug, DDCA_TRC_NONE, ddcrc, "dref %s", dref_reprx_t(dref));
    return ddcrc;
