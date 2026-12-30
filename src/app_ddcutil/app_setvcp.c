@@ -3,7 +3,7 @@
  *  Implement the SETVCP command
  */
 
-// Copyright (C) 2014-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** \cond */
@@ -99,6 +99,7 @@ app_set_vcp_value(
    Display_Feature_Metadata * dfm = NULL;
    bool                       good_value = false;
    DDCA_Any_Vcp_Value         vrec;
+   Byte *                     value_bytes = NULL;
 
    dfm = dyn_get_feature_metadata_by_dh(feature_code,dh, /*check_udf=*/ true, (force || feature_code >= 0xe0) );
    if (!dfm) {
@@ -120,7 +121,6 @@ app_set_vcp_value(
          goto bye;
       }
 
-      Byte * value_bytes;
       int bytect = hhs_to_byte_array(new_value, &value_bytes);
       if (bytect < 0) {    // bad hex string
          ddc_excp = ERRINFO_NEW(DDCRC_ARG, "Invalid hex value");
@@ -198,6 +198,7 @@ app_set_vcp_value(
 
 bye:
    dfm_free(dfm);  // handles dfm == NULL
+   free(value_bytes);
 
    DBGTRC_RET_ERRINFO(debug, TRACE_GROUP, ddc_excp, "");
    return ddc_excp;
@@ -239,7 +240,7 @@ app_setvcp(Parsed_Cmd * parsed_cmd, Display_Handle * dh)
              f0printf(ferr(), "   Try errors: DDCRC_RETRIES(%s)\n", s);
              free(s);
          }
-         else {
+         else if (ddc_excp->cause_ct > 0) {
             char * s = errinfo_causes_string(ddc_excp);
             f0printf(ferr(), "    Try errors: %s\n", s);
             free(s);
