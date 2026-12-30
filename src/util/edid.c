@@ -580,7 +580,12 @@ void report_parsed_edid_base(
          Byte display_type = (edid->supported_features & 0x18) >> 3;     // bits 4-3
          // printf("(%s) supported_features = 0x%02x, display_type = 0x%02x=%d\n",
          //       __func__, edid->supported_features, display_type, display_type);
-         if (edid->video_input_definition & 0x80) {   // digital input
+         // For a digital input, bits 4-3 report supported color encoding
+         // formats only as of EDID 1.4.  In EDID 1.3 they are the display
+         // color type, whatever the input type.
+         bool is_digital = edid->video_input_definition & 0x80;
+         bool is_v14 = edid->edid_version_major == 1 && edid->edid_version_minor >= 4;
+         if (is_digital && is_v14) {
             switch(display_type) {
             case 0:
                rpt_vstring(d2, "Digital display type: RGB 4:4:4");
@@ -596,6 +601,25 @@ void report_parsed_edid_base(
                break;
             default:
                rpt_vstring(d2, "Invalid digital display type: 0x%02x", display_type);
+            }
+         }
+         else if (is_digital) {   // digital input, EDID version < 1.4
+            switch(display_type) {
+            case 0:
+               rpt_vstring(d2, "Display type: Monochrome or grayscale");
+               break;
+            case 1:
+               rpt_vstring(d2, "Display type: RGB color");
+               break;
+            case 2:
+               rpt_vstring(d2, "Display type: Non-RGB color");
+               break;
+            case 3:
+               rpt_vstring(d2, "Undefined display type");
+               break;
+            default:
+               // should be PROGRAM_LOGIC_ERROR, but that would violate layering
+               rpt_vstring(d2, "Invalid display type: 0x%02x", display_type);
             }
          }
          else {   // analog input
