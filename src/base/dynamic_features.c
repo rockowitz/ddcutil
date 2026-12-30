@@ -581,7 +581,7 @@ create_dynamic_features_rec(
                   char * can = canonicalize_possible_hex_value(feature_code);
                   bool ok = str_to_int(can, &feature_id, 16);
                   free(can);
-                  if (!ok) {
+                  if (!ok || feature_id < 0 || feature_id > 255) {
                      ADD_ERROR(linectr, "Invalid feature code \"%s\"", feature_code);
                   }
                   else {     // valid opcode
@@ -662,12 +662,12 @@ create_dynamic_features_rec(
                             __func__,
                             detail);
       free(detail);
-      g_ptr_array_free(errors, false);
+      g_ptr_array_free(errors, true);   // frees only the array, the causes were added to master_err
       dfr_free(frec);
       *dynamic_features_loc = NULL;
    }
    else {
-      g_ptr_array_free(errors, false);
+      g_ptr_array_free(errors, true);
       *dynamic_features_loc = frec;
    }
 
