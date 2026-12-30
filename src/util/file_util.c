@@ -245,70 +245,28 @@ bye:
 
 
 /** Reads an entire file as a single string.
- *  As a precaution, a trailing \0 is appended to the returned value.
- *  A file that is shorter than its reported size, such as a sysfs
- *  attribute, is read in full.
+ *  A trailing \0 is appended to the returned value.
+ *  The file is read until end of file, so files whose reported size is
+ *  not their actual size, such as sysfs attributes and /proc files, are
+ *  read in full.
  *
  *  The caller is responsible for freeing the returned buffer.
  *
  *  @param  filename   file name
- *  @param  verbose    white error message to stderr if unable to read
+ *  @param  verbose    write error message to stderr if unable to read
  *  @return pointer to newly allocated buffer, NULL if file not read
- *
- *  @remark
- *  The file is read only as far as its reported size.  A file that reports
- *  a size of 0, such as a /proc file, is returned as an empty string.
- *  Use file_getlines() for such files.
+ *          (including if filename is a directory)
  */
 char *
 read_file_single_string(const char * filename, bool verbose) {
-   char * buffer = NULL;
-   long length;
-   FILE * fp = fopen (filename, "rb");
-   if (!fp) {
+   char *   buffer = NULL;
+   GError * error  = NULL;
+   if (!g_file_get_contents(filename, &buffer, NULL, &error)) {
       if (verbose)
-         fprintf(stderr, "Error opening \"%s\", %s\n", filename, strerror(errno));
-      goto bye;
+         fprintf(stderr, "%s\n", error->message);
+      g_error_free(error);
+      buffer = NULL;
    }
-
-   // fopen() succeeds on a directory, but its reported size is not usable
-   struct stat statbuf;
-   if (fstat(fileno(fp), &statbuf) == 0 && S_ISDIR(statbuf.st_mode)) {
-      if (verbose)
-         fprintf(stderr, "Error reading \"%s\", %s\n", filename, strerror(EISDIR));
-      fclose(fp);
-      goto bye;
-   }
-
-   if (fp) {
-     fseek (fp, 0, SEEK_END);
-     length = ftell (fp);
-     if (length < 0) {       // make coverity happy
-        if (verbose) {
-           fprintf(stderr, "ftell() error on file \"%s\", %s\n", filename, strerror(errno));
-        }
-        fclose(fp);
-        goto bye;
-     }
-     fseek(fp, 0, SEEK_SET);
-     buffer = malloc (length+1);
-     assert(buffer);
-     // len1 can be less than length, e.g. for a sysfs attribute, whose
-     // reported size is a page
-     size_t len1 = fread(buffer, 1, length, fp);
-     if (len1 < length && ferror(fp)) {
-        if (verbose)
-           fprintf(stderr, "Error reading \"%s\"\n", filename);
-        free(buffer);
-        buffer = NULL;
-     }
-     else {
-        buffer[len1] = '\0';    // ensure there's a trailing null
-     }
-     fclose (fp);
-   }
-
-bye:
    return buffer;
 }
 
