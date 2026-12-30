@@ -489,10 +489,10 @@ ddca_report_parsed_capabilities(
 {
    bool debug = false;
    free_thread_error_detail();
-   API_PROLOG(debug, "Starting. p_caps=%p", //  ddca_dref=%s",
-                      p_caps);      // , dref_repr_t((Display_Ref*) ddca_dref));
+   API_PROLOG(debug, "p_caps=%p", p_caps);
 
-   ddci_report_parsed_capabilities_by_dref(p_caps, NULL, depth);
+   if (p_caps)
+      ddci_report_parsed_capabilities_by_dref(p_caps, NULL, depth);
 
    API_EPILOG_NO_RETURN(debug, false, "");
 }
