@@ -111,6 +111,7 @@ file_get_last_lines(
          rc = -errsv;
          if (verbose)
             fprintf(stderr, "Error reading file %s: %s\n", fn, strerror(errsv));
+         csb_free(csb, /* free_strings= */ true);
       }
       else {
          rc = linectr;
@@ -1020,6 +1021,20 @@ filter_and_limit_g_ptr_array(
 }
 
 
+/** Filters the lines in a GPtrArray, then limits the number of lines kept.
+ *  The array is modified in place.
+ *
+ *  \param line_array    GPtrArray of null-terminated strings
+ *  \param filter_terms  null-terminated string array of terms, if NULL keep all lines
+ *  \param ignore_case   ignore case when testing filter terms
+ *  \param limit         if 0, keep all lines that pass the filter
+ *                       if > 0, keep the first **limit** lines
+ *                       if < 0, keep the last **-limit** lines
+ *
+ *  \remark
+ *  The strings are owned by the array.  Those not kept are freed by this
+ *  function, whether or not the array has a free function set.
+ */
 void
 filter_and_limit_g_ptr_array2(
       GPtrArray * line_array,
@@ -1037,14 +1052,9 @@ filter_and_limit_g_ptr_array2(
      free(s);
    }
 
-   int max_size = line_array->len;
-   if (limit > 0)
-      max_size = limit;
-   else if (limit < 0)
-      max_size = -limit;
-   GPtrArray * new_array = g_ptr_array_sized_new(max_size);
-   g_ptr_array_set_free_func(new_array, g_free);
-   for (int ndx = 0; ndx < line_array->len; ndx++) {
+   // Compact the lines that pass the filter to the front of the array
+   guint keepct = 0;
+   for (guint ndx = 0; ndx < line_array->len; ndx++) {
       char * s = g_ptr_array_index(line_array, ndx);
       assert(s);
       DBGF(debug, "s=|%s|", s);
@@ -1052,14 +1062,33 @@ filter_and_limit_g_ptr_array2(
       if (filter_terms)
          keep = apply_filter_terms(s, filter_terms, ignore_case);
       if (keep)
-            g_ptr_array_add(new_array, g_strdup(s));
+         line_array->pdata[keepct++] = s;
+      else
+         free(s);
    }
-   // g_ptr_array_remove_range(line_array, 0, line_array->len);
-   g_ptr_array_set_size(line_array, 0);
-   for (int ndx = 0; ndx < new_array->len; ndx++) {
-      g_ptr_array_add(line_array, g_ptr_array_index(new_array, ndx));
+
+   // Apply the limit to the lines that passed the filter
+   guint first = 0;
+   guint newct = keepct;
+   if (limit > 0 && keepct > (guint) limit) {
+      newct = limit;
    }
-   g_ptr_array_free(new_array, false);
+   else if (limit < 0 && keepct > (guint) -limit) {
+      newct = -limit;
+      first = keepct - newct;
+   }
+   for (guint ndx = 0; ndx < first; ndx++)
+      free(line_array->pdata[ndx]);
+   for (guint ndx = first+newct; ndx < keepct; ndx++)
+      free(line_array->pdata[ndx]);
+   if (first > 0)
+      memmove(line_array->pdata, line_array->pdata+first, newct * sizeof(gpointer));
+
+   // Clear the vacated slots so that if the array has a free function,
+   // g_ptr_array_set_size() does not free strings again.
+   for (guint ndx = newct; ndx < line_array->len; ndx++)
+      line_array->pdata[ndx] = NULL;
+   g_ptr_array_set_size(line_array, newct);
 
    DBGF(debug, "Done. line_array->len=%d", line_array->len);
 }
