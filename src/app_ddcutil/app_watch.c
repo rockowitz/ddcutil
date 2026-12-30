@@ -99,7 +99,7 @@ show_changed_feature(Display_Handle * dh, Byte * p_changed_feature) {
       else {
          // DBGMSG("get_nontable_vcp_value() for VCP feature x52 returned %s", errinfo_summary(x52_error) );
          result = errinfo_new_with_cause(
-                  x52_error->status_code, x52_error, __func__, "Error reading feature x02");
+                  x52_error->status_code, x52_error, __func__, "Error reading feature x52");
       }
    }
 
@@ -292,7 +292,8 @@ app_read_changes_forever(Display_Handle * dh, bool force_no_fifo) {
    DDCA_MCCS_Version_Spec vspec = get_vcp_version_by_dh(dh);
    DBGMSF(debug, "VCP version: %d.%d", vspec.major, vspec.minor);
    reset_vcp_x02(dh);
-   while(true) {
+   bool terminate = false;
+   while(!terminate) {
       bool changes_reported = false;
 #ifdef ENABLE_USB
       if (dh->dref->io_path.io_mode == DDCA_IO_USB)
@@ -313,12 +314,12 @@ app_read_changes_forever(Display_Handle * dh, bool force_no_fifo) {
             }
             else {
                printf("Terminating WATCH\n");
-               return;
+               terminate = true;
             }
          }
       }
 
-      if (!changes_reported)
+      if (!changes_reported && !terminate)
          SLEEP_MILLIS_WITH_STATS( 2500);
    }
 }
