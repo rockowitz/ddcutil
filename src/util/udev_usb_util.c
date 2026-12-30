@@ -208,6 +208,14 @@ Usb_Detailed_Device_Summary * lookup_udev_usb_device_by_devname(const char * dev
       if (verbose)
          report_udev_device(dev, d1);
 
+      if (devct > 0) {
+         // Multiple matches are unexpected.  As before, report the last one,
+         // but start from a fresh summary so the prior values are not leaked.
+         free_usb_detailed_device_summary(devsum);
+         devsum = new_usb_detailed_device_summary();
+         devsum->devname = g_strdup(devname);
+      }
+
       devsum->vendor_id    = g_strdup( udev_device_get_sysattr_value(dev,"idVendor") );
       devsum->product_id   = g_strdup( udev_device_get_sysattr_value(dev,"idProduct") );
       devsum->vendor_name  = g_strdup( udev_device_get_sysattr_value(dev,"manufacturer") );  // have seen null
