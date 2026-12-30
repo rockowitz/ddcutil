@@ -293,7 +293,7 @@ static void driver_specific_tests(struct driver_name_node * driver_list) {
       rpt_vstring(0,"Checking for special settings for proprietary Nvidia driver ");
       rpt_vstring(0,"(Needed for some newer Nvidia cards).");
       execute_shell_cmd_rpt("grep -iH i2c /etc/X11/xorg.conf /etc/X11/xorg.conf.d/*", 1);
-      execute_cmd(1,"grep -iH nvidia modprobe.conf modprobe.d/*");
+      execute_cmd(1,"grep -iH nvidia /etc/modprobe.conf /etc/modprobe.d/*");
       execute_cmd(1,"grep RegistryDwords /proc/driver/nvidia/params");
    }
 
@@ -720,9 +720,9 @@ void final_analysis(Env_Accumulator * accum, int depth) {
                if (accum->any_dev_i2c_has_group_i2c) {
                   rpt_label  (d1,   "Issue:");
                   rpt_multiline(d2, "Some but not all /dev/i2c-N devices have group i2c.",
-                                    "If the /dev/i2c-N devices for connected monitors have group i2c,"
-                                    "this is not a problem. Remaining suggestions assume /dev/i2c-N "
-                                    "devices require assignment to group i2c.",
+                                    "If the /dev/i2c-N devices for connected monitors have group i2c,",
+                                    "this is not a problem.",
+                                    "Remaining suggestions assume /dev/i2c-N devices require assignment to group i2c.",
                                     "",
                                     NULL
                                    );
