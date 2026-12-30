@@ -50,8 +50,9 @@ void report_drm_dir(
    bool debug = false;
    DBGMSF(debug, "dirname=%s, fn=%s", dirname, fn);
    char * name_val;
-   bool found_name = RPT_ATTR_TEXT(0, &name_val, dirname, fn, "name");
+   bool found_name = RPT_ATTR_TEXT(depth, &name_val, dirname, fn, "name");
    DBGMSF(debug, "RPT_ATTR_TEXT returned %s, name_val -> %s", sbool(found_name), name_val);
+   free(name_val);
 }
 
 // report <device>/i2c-N
@@ -65,10 +66,11 @@ void report_one_i2c_dir(
    DBGMSF(debug, "dirname=%s, fn=%s", dirname, fn);
    rpt_nl();
    char * name_val;
-   bool found_name = RPT_ATTR_TEXT(0, &name_val, dirname, fn, "name");
-   RPT_ATTR_TEXT(0, NULL, dirname, fn, "i2c-dev", fn, "name");
-   RPT_ATTR_TEXT(0, NULL, dirname, fn, "i2c-dev", fn, "dev");
+   bool found_name = RPT_ATTR_TEXT(depth, &name_val, dirname, fn, "name");
+   RPT_ATTR_TEXT(depth, NULL, dirname, fn, "i2c-dev", fn, "name");
+   RPT_ATTR_TEXT(depth, NULL, dirname, fn, "i2c-dev", fn, "dev");
    DBGMSF(debug, "RPT_ATTR_TEXT returned %s, name_val -> %s", sbool(found_name), name_val);
+   free(name_val);
 }
 
 static
@@ -93,8 +95,8 @@ void report_one_connector(
 
    RPT_ATTR_SINGLE_SUBDIR(depth, &drm_dp_aux_subdir, is_drm_dp_aux_subdir, "drm_dp_aux", dirname, simple_fn);
    if (drm_dp_aux_subdir) {     // DisplayPort
-      RPT_ATTR_TEXT(0, NULL, dirname, simple_fn, drm_dp_aux_subdir, "name");
-      RPT_ATTR_TEXT(0, NULL, dirname, simple_fn, drm_dp_aux_subdir, "dev");
+      RPT_ATTR_TEXT(depth, NULL, dirname, simple_fn, drm_dp_aux_subdir, "name");
+      RPT_ATTR_TEXT(depth, NULL, dirname, simple_fn, drm_dp_aux_subdir, "dev");
       free(drm_dp_aux_subdir);
    }
 
@@ -124,6 +126,7 @@ void report_one_cardN(
          report_one_connector,
          NULL,
          depth);
+   free(thisdir);
    DBGMSF(debug, "Done.");
 }
 
@@ -146,8 +149,9 @@ void report_one_pci_device(
          report_one_i2c_dir,
          NULL,
          depth);
+   free(thisdir);
 
-   if ( RPT_ATTR_NOTE_SUBDIR(0, NULL, dirname, fn, "drm"))  {
+   if ( RPT_ATTR_NOTE_SUBDIR(depth, NULL, dirname, fn, "drm"))  {
          char * drmdir = g_strdup_printf("%s/%s/drm", dirname, fn);
          dir_filtered_ordered_foreach(
                drmdir,
@@ -156,6 +160,7 @@ void report_one_pci_device(
                report_one_cardN,
                NULL,
                depth);
+         free(drmdir);
    }
 
    rpt_nl();
