@@ -1,7 +1,7 @@
 /* multi_level_map.c
  *
  * <copyright>
- * Copyright (C) 2015-2023 Sanford Rockowitz <rockowitz@minsoft.com>
+ * Copyright (C) 2015-2026 Sanford Rockowitz <rockowitz@minsoft.com>
  *
  * Licensed under the GNU General Public License Version 2
  *
@@ -91,7 +91,7 @@ MLM_Node * mlm_add_node(Multi_Level_Map * map, MLM_Node * parent, guint key, cha
    else {
       new_node->level = parent->level+1;
       if (!parent->children) {
-         int initial_size = map->level_detail[parent->level].initial_size;
+         int initial_size = map->level_detail[new_node->level].initial_size;
          parent->children = g_ptr_array_sized_new(initial_size);
       }
       g_ptr_array_add(parent->children, new_node);
