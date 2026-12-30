@@ -40,7 +40,7 @@ extern "C" {
  *   sensibly.  At the level of the ddcutil_c_api(), one unit of
  *   logical indentation depth translates to 3 spaces.
  * - The destination of reports is normally the STDOUT device.  This can
- *   be changed by calling set_fout().
+ *   be changed by calling #ddca_set_fout().
  */
 
 /* Note on convenience functions.
@@ -198,7 +198,7 @@ ddca_rc_desc(
  *  @deprecated
  *  Use ddca_init2()
  *
- *  @param[in]  library_options  string of **libddcutil** options
+ *  @param[in]  libopts          string of **libddcutil** options
  *  @param[in]  syslog_level     severity cutoff for system log
  *  @param[in]  opts             option flags
  *  @return status code
@@ -221,7 +221,7 @@ ddca_init(const char *      libopts,
 
 /** Performs library initialization.
  *
- *  @param[in]  library_options  string of **libddcutil** options
+ *  @param[in]  libopts          string of **libddcutil** options
  *  @param[in]  syslog_level_arg severity cutoff for system log
  *  @param[in]  opts             option flags
  *  @param[out] infomsg_loc      if non-null, return null terminated list of
@@ -462,7 +462,7 @@ ddca_output_level_name(
 /** Given an external syslog level name returns the syslog level id.
  *
  *  @param[in]  name    e.g. ERROR
- *  @return syslog level id, DDCA_SYSLOG_NOT SET if invalid name
+ *  @return syslog level id, DDCA_SYSLOG_NOT_SET if invalid name
  *
  *  @remark
  *  This is a convenience function.
@@ -1018,7 +1018,7 @@ ddca_free_parsed_capabilities(
  *
  *  @param[in]  parsed_capabilities  pointer to #DDCA_Capabilities struct
  *  @param[in]  ddca_dref            display reference, may be NULL
- *  @param[in]  depth  logical       indentation depth
+ *  @param[in]  depth                logical indentation depth
  *
  *  @remark
  *  If ddca_dref is not NULL, feature value names will reflect any loaded
@@ -1051,7 +1051,7 @@ ddca_report_parsed_capabilities_by_dref(
  */
 DDCA_Status
 ddca_report_parsed_capabilities_by_dh(
-      DDCA_Capabilities *      p_caps,
+      DDCA_Capabilities *      parsed_capabilities,
       DDCA_Display_Handle      ddca_dh,
       int                      depth);
 
@@ -1063,7 +1063,7 @@ ddca_report_parsed_capabilities_by_dh(
  *  information is written, including command codes.
  *
  *  @param[in]  parsed_capabilities  pointer to #DDCA_Capabilities struct
- *  @param[in]  depth  logical       indentation depth
+ *  @param[in]  depth                logical indentation depth
  *
  *  @remark
  *  Any user supplied feature definitions for the monitor are ignored.
@@ -1093,7 +1093,7 @@ ddca_feature_list_from_capabilities(
  *
  *  @param[in]    ddca_dh   display handle
  *  @param[out]   p_vspec   where to return version spec
- *  @return       DDCRC_ARG invalid display handle
+ *  @retval       DDCRC_ARG invalid display handle
  *
  *  @remark Returns version 0.0 (#DDCA_VSPEC_UNKNOWN) if feature DF cannot be read
  */
@@ -1164,9 +1164,8 @@ ddca_dfr_check_by_dh(DDCA_Display_Handle ddca_dh);
  *  @param[in]  create_default_if_not_found
  *  @param[out] meta_loc         return pointer to metadata here
  *  @return     status code
- *  @retval     DDCRC_ARG        invalid display handle
- *  @retval     DDCRC_UNKNOWN_FEATURE unrecognized feature code and
- *                              !create_default_if_not_found
+ *  @retval     DDCRC_ARG        unrecognized feature code and
+ *                               !create_default_if_not_found
  *
  *  It is the responsibility of the caller to free the returned DDCA_Feature_Metadata instance.
  *
@@ -1197,8 +1196,8 @@ ddca_get_feature_metadata_by_vspec(
  *  @param[out] meta_loc         return pointer to metadata here
  *  @return     status code
  *  @retval     DDCRC_ARG        invalid display reference
- *  @retval     DDCRC_UNKNOWN_FEATURE unrecognized feature code and
- *                              !create_default_if_not_found
+ *  @retval     DDCRC_NOT_FOUND  unrecognized feature code and
+ *                               !create_default_if_not_found
  *
  *  It is the responsibility of the caller to free the returned DDCA_Feature_Metadata instance.
  *
@@ -1225,8 +1224,8 @@ ddca_get_feature_metadata_by_dref(
  *  @param[out] meta_loc         return pointer to metadata here
  *  @return     status code
  *  @retval     DDCRC_ARG        invalid display handle
- *  @retval     DDCRC_UNKNOWN_FEATURE unrecognized feature code and
- *                              !create_default_if_not_found
+ *  @retval     DDCRC_NOT_FOUND  unrecognized feature code and
+ *                               !create_default_if_not_found
  *
  *  It is the responsibility of the caller to free the returned DDCA_Feature_Metadata instance.
  *
@@ -1481,7 +1480,7 @@ ddca_feature_list_and_not(
 /** Returns the number of features in a feature list
  *
  *  @param[in] feature_list   feature list
- *  @return  number of features, 0 if feature_list == NULL
+ *  @return  number of features
  *
  *  @since 0.9.0
  */
@@ -1713,7 +1712,7 @@ ddca_format_any_vcp_value_by_dref(
  *
  *  @deprecated
  *  Use #ddca_set_non_table_vcp_value2() and optionally
- *  #ddca_get_non_table_vcp_value() if verification is needed,
+ *  #ddca_get_non_table_vcp_value() if verification is needed.
  *
  *  @param[in]   ddca_dh             display handle
  *  @param[in]   feature_code        feature code
@@ -1895,7 +1894,6 @@ ddca_display_event_type_name(DDCA_Display_Event_Type event_type);
  *  @retval DDCRC_ARG     no event classes or invalid event classes specified
  *  @retval DDCRC_INVALID_OPERATION watch thread already running
  *  @retval DDCRC_INVALID_OPERATION not all video drivers support DRM
- *  @retval DDCRC_UNIMPLEMENTED watching for DPMS changes unimplemented
  *
  *  @since 2.1.0
  *
