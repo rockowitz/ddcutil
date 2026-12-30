@@ -25,6 +25,7 @@
 // #include <util/libdrm_aux_util.h>
 #include "debug_util.h"
 #include "file_util.h"
+#include "glib_util.h"
 
 #include "libdrm_util.h"
 
@@ -37,6 +38,14 @@
 #ifndef DRM_MODE_CONNECTOR_USB
 // not defined in debian 11 (bullseye)
 #define DRM_MODE_CONNECTOR_USB      20
+#endif
+
+#ifndef DRM_MODE_ENCODER_DPMST
+#define DRM_MODE_ENCODER_DPMST       7
+#endif
+
+#ifndef DRM_MODE_ENCODER_DPI
+#define DRM_MODE_ENCODER_DPI         8
 #endif
 
  Value_Name_Title drm_connector_type_table[] = {
@@ -83,13 +92,46 @@
  }
 
 
+ /*
+    Hyphenless names came from  libdrm's constant names.
+    The lookup titles are exactly the suffixes of the DRM_MODE_CONNECTOR_* macros in
+    /usr/include/libdrm/drm_mode.h:
+
+  ┌────────────────────────────┬───────┬─────────────┬───────────────────┐
+  │           Macro            │ Value │ Table title │ Kernel sysfs name │
+  ├────────────────────────────┼───────┼─────────────┼───────────────────┤
+  │ DRM_MODE_CONNECTOR_DVII    │ 2     │ DVII        │ DVI-I             │
+  ├────────────────────────────┼───────┼─────────────┼───────────────────┤
+  │ DRM_MODE_CONNECTOR_DVID    │ 3     │ DVID        │ DVI-D             │
+  ├────────────────────────────┼───────┼─────────────┼───────────────────┤
+  │ DRM_MODE_CONNECTOR_DVIA    │ 4     │ DVIA        │ DVI-A             │
+  ├────────────────────────────┼───────┼─────────────┼───────────────────┤
+  │ DRM_MODE_CONNECTOR_SVIDEO  │ 6     │ Svideo      │ SVIDEO            │
+  ├────────────────────────────┼───────┼─────────────┼───────────────────┤
+  │ DRM_MODE_CONNECTOR_9PinDIN │ 9     │ DIN         │ DIN               │
+  ├────────────────────────────┼───────┼─────────────┼───────────────────┤
+  │ DRM_MODE_CONNECTOR_HDMIA   │ 11    │ HDMIA       │ HDMI-A            │
+  ├────────────────────────────┼───────┼─────────────┼───────────────────┤
+  │ DRM_MODE_CONNECTOR_HDMIB   │ 12    │ HDMIB       │ HDMI-B            │
+  └────────────────────────────┴───────┴─────────────┴───────────────────┘
+
+  The extra "HDMI" alias for type 11 probably came from X11 output names, which is likely also
+  where the display table's titles came from. Intel's modesetting driver names outputs HDMI-1,
+  HDMI-2, and NVIDIA's names them HDMI-0. That name never appears in a DRM sysfs connector name,
+  which is always cardN-HDMI-A-M.
+*/
+
+
  // For getting the DRM connector type from the DRM connector name
 
     Value_Name_Title connector_type_lookup_table[] = {
         VNT(DRM_MODE_CONNECTOR_Unknown     , "unknown"    ), //  0
         VNT(DRM_MODE_CONNECTOR_VGA         , "VGA"        ), //  1
+        VNT(DRM_MODE_CONNECTOR_DVII        , "DVI-I"      ), //  2  kernel connector name
         VNT(DRM_MODE_CONNECTOR_DVII        , "DVII"      ), //  2
+        VNT(DRM_MODE_CONNECTOR_DVID        , "DVI-D"      ), //  3  kernel connector name
         VNT(DRM_MODE_CONNECTOR_DVID        , "DVID"      ), //  3
+        VNT(DRM_MODE_CONNECTOR_DVIA        , "DVI-A"      ), //  4  kernel connector name
         VNT(DRM_MODE_CONNECTOR_DVIA        , "DVIA"      ), //  4
         VNT(DRM_MODE_CONNECTOR_Composite   , "Composite"  ), //  5
         VNT(DRM_MODE_CONNECTOR_SVIDEO      , "Svideo"    ), //  6
@@ -97,8 +139,10 @@
         VNT(DRM_MODE_CONNECTOR_Component   , "Component"  ), //  8
         VNT(DRM_MODE_CONNECTOR_9PinDIN     , "DIN"        ), //  9
         VNT(DRM_MODE_CONNECTOR_DisplayPort , "DP"         ), // 10
+        VNT(DRM_MODE_CONNECTOR_HDMIA       , "HDMI-A"     ), // 11  kernel connector name
         VNT(DRM_MODE_CONNECTOR_HDMIA       , "HDMI"       ), // 11  alternate common name for HDMIA
         VNT(DRM_MODE_CONNECTOR_HDMIA       , "HDMIA"       ), // 11
+        VNT(DRM_MODE_CONNECTOR_HDMIB       , "HDMI-B"     ), // 12  kernel connector name
         VNT(DRM_MODE_CONNECTOR_HDMIB       , "HDMIB"     ), // 12
         VNT(DRM_MODE_CONNECTOR_TV          , "TV"         ), // 13
         VNT(DRM_MODE_CONNECTOR_eDP         , "eDP"        ), // 14
@@ -211,17 +255,27 @@ char * vnt_interpret_flags(
 
 #endif
 
+/** Returns a string interpreting the flags field of a DRM property.
+ *
+ *  @param  flags  flags value
+ *  @return interpretation of the flags
+ *
+ *  The returned value is valid until the next call to this function
+ *  in the current thread.  Caller should not free.
+ */
 char * interpret_property_flags(uint32_t flags) {
-   static char * buf = NULL;
-   if (buf)
-      free(buf);
-   buf = vnt_interpret_flags(
+   static GPrivate  buf_key = G_PRIVATE_INIT(g_free);
+   static GPrivate  buf_len_key = G_PRIVATE_INIT(g_free);
+
+   char * names = vnt_interpret_flags(
             flags,
             drm_property_flag_table,
             false,          // use name field, not title field
             ", ");
-   int bufsz = strlen(buf) + 100;
-   buf = realloc(buf, bufsz);  // in case we need to append
+   int bufsz = strlen(names) + 100;    // in case we need to append
+   char * buf = get_thread_dynamic_buffer(&buf_key, &buf_len_key, bufsz);
+   STRLCPY(buf, names, bufsz);
+   free(names);
 
    uint32_t extended_type = flags & DRM_MODE_PROP_EXTENDED_TYPE;
    if (extended_type) {
@@ -271,11 +325,13 @@ char * connector_status_title(drmModeConnection val) {
 Value_Name_Title drm_encoder_type_table[] = {
    VNT(DRM_MODE_ENCODER_NONE,    "None"),     //  0
    VNT(DRM_MODE_ENCODER_DAC,     "DAC"),      //  1
-   VNT(DRM_MODE_ENCODER_TMDS,    "TDMS"),     //  2
+   VNT(DRM_MODE_ENCODER_TMDS,    "TMDS"),     //  2
    VNT(DRM_MODE_ENCODER_LVDS,    "LVDS"),     //  3
    VNT(DRM_MODE_ENCODER_TVDAC,   "TVDAC"),    //  4
    VNT(DRM_MODE_ENCODER_VIRTUAL, "Virtual"),  //  5
    VNT(DRM_MODE_ENCODER_DSI,     "DSI"),      //  6
+   VNT(DRM_MODE_ENCODER_DPMST,   "DPMST"),    //  7
+   VNT(DRM_MODE_ENCODER_DPI,     "DPI"),      //  8
    VNT_END
 };
 
@@ -687,7 +743,7 @@ void report_drm_modeProperty(drmModePropertyRes * p, int depth) {
    rpt_vstring(d1, "%-20s %s",          "name:", p->name);     // null terminated?
    rpt_vstring(d1, "%-20s %d",          "count_values:", p->count_values);
    for (int ndx = 0; ndx < p->count_values; ndx++) {
-      rpt_vstring(d2, "values[%d] = %lu", ndx, p->values[ndx]);
+      rpt_vstring(d2, "values[%d] = %" PRIu64, ndx, p->values[ndx]);
    }
    rpt_vstring(d1, "%-20s %d",          "count_enums:", p->count_enums);
    for (int ndx = 0; ndx < p->count_enums; ndx++) {
