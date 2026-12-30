@@ -675,7 +675,9 @@ ddca_report_display_info_list(
  *
  *  @param[in] include_invalid_displays if true, report displays that don't support DDC
  *  @param[in] depth  logical indentation depth
- *  @return    number of MCCS capable displays
+ *  @return    number of MCCS capable displays, or a negative status code
+ *             (#DDCRC_QUIESCED, #DDCRC_UNINITIALIZED) if the report could not
+ *             be performed
  */
 int
 ddca_report_displays(
