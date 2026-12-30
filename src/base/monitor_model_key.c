@@ -129,14 +129,13 @@ mmk_value_from_string(const char * sval) {
       // DBGF(debug, "model_name=|%s|", model_name);
       // DBGF(debug, "product_code_s=|%s|", product_code_s);
 
-      uint16_t product_code;
+      // reject a product code that is empty or does not fit in the 16 bit EDID field
       int ival;
-      ok = str_to_int(product_code_s, &ival, 10);
-      product_code = (uint16_t) ival;
-      assert(ok);
-      // DBGF(debug, "product_code: %d", product_code);
+      ok = str_to_int(product_code_s, &ival, 10) && ival >= 0 && ival <= 0xffff;
+      // DBGF(debug, "product_code: %d", ival);
 
-      result = mmk_value(mfg_id, model_name, product_code);
+      if (ok)
+         result = mmk_value(mfg_id, model_name, (uint16_t) ival);
 
       free(mfg_id);
       free(model_name);
