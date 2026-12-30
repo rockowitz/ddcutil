@@ -307,6 +307,13 @@ static void check_group_i2c(Env_Accumulator * accum, bool verbose) {
          }
          ndx++;
       }
+      if (!accum->cur_user_in_group_i2c) {
+         // gr_mem lists only users for whom i2c is a supplementary group
+         gid_t i2c_gid = pgi2c->gr_gid;
+         struct passwd * pwd = getpwuid(accum->cur_uid);
+         if (pwd && pwd->pw_gid == i2c_gid)
+            accum->cur_user_in_group_i2c = true;
+      }
       if (verbose) {
          if (accum->cur_user_in_group_i2c) {
             rpt_vstring(1,"Current user %s is a member of group i2c", accum->cur_uname);
@@ -384,10 +391,15 @@ static void check_group_i2c(Env_Accumulator * accum, bool verbose) {
 static void check_udev_files() {
    // makedev not used on udev systems.
    // So look for makedev.d, but don't complain if it's not found
-   if (directory_exists("/etc/makedev.d")) {
-      rpt_nl();
-      rpt_vstring(0,"Looking for makedev.d files that reference i2c:");
-      execute_shell_cmd_rpt("grep -H i2c /etc/udev/makedev.d/*", 1);
+   char * makedev_dirs[] = {"/etc/makedev.d", "/etc/udev/makedev.d", NULL};
+   for (int ndx = 0; makedev_dirs[ndx]; ndx++) {
+      if (directory_exists(makedev_dirs[ndx])) {
+         rpt_nl();
+         rpt_vstring(0,"Looking for files in %s that reference i2c:", makedev_dirs[ndx]);
+         char * cmd = g_strdup_printf("grep -H i2c %s/*", makedev_dirs[ndx]);
+         execute_shell_cmd_rpt(cmd, 1);
+         free(cmd);
+      }
    }
 
    rpt_nl();
@@ -409,7 +421,7 @@ static void check_udev_files() {
  *
  * Checks that user has RW access to all /dev/i2c devices.
  * Checks if group i2c exists and whether the current user is a member.
- * Checks for references to i2c in /etc/udev/makedev.d
+ * Checks for references to i2c in /etc/makedev.d and /etc/udev/makedev.d
  *
  * If the only driver in driver_list is fglrx, the tests are
  * skipped (or if verbose output, purely informational).
