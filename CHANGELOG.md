@@ -302,6 +302,18 @@ minor bug fixes for specific situations.
   contained invalid data.
 - When running as root, an I2C bus in /sys/bus/i2c without a /dev/i2c-N device
   caused an assertion failure instead of an error message.
+- Command **environment --verbose** could overflow a stack buffer when a loaded
+  kernel module had a name of 32 or more characters or a long list of
+  dependent modules.
+- For a DRM device that is not on the PCI bus (e.g. a System on Chip display
+  controller or DisplayLink/evdi), command **environment --verbose** reported
+  invalid bus and device ids and read past the end of a buffer.
+- Command **environment**:
+  - A user whose primary group is i2c was reported as not a member of group i2c.
+  - With the Nvidia proprietary driver, modprobe configuration files were
+    searched for in the current directory instead of in /etc.
+  - The log summary never showed journalctl output as found, and showed dmesg
+    as found when only journalctl output was.
 
 ### Shared Library
 
