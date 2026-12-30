@@ -271,7 +271,7 @@ void device_xref_report(int depth) {
                          parsed_edid->mfg_id,
                          parsed_edid->model_name,
                          parsed_edid->serial_ascii);
-         rpt_vstring(d2, "                   Product number: %d, binary SN: %d",
+         rpt_vstring(d2, "                   Product number: %d, binary SN: %u",
                          parsed_edid->product_code, parsed_edid->serial_binary);
 
          free_parsed_edid(parsed_edid);
