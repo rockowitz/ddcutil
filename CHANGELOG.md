@@ -370,6 +370,32 @@ The released library file is libddcutil.so.5.6.3.
   NULL.  It now does nothing.
 - Segmentation fault in **ddca_get_mccs_version_by_dh()** if the version
   pointer was NULL.  It now returns DDCRC_ARG.
+- **ddca_set_non_table_vcp_value()**, **ddca_set_non_table_vcp_value2()**,
+  **ddca_set_table_vcp_value()**, and **ddca_set_any_vcp_value()** returned 0
+  (success) for an invalid display handle, without writing the value.  They
+  now return DDCRC_ARG.
+- **ddca_get_table_vcp_value()**: Segmentation fault if the value pointer
+  was NULL, and assertion failure if the read failed and the output variable
+  was not NULL on entry.
+- **ddca_get_any_vcp_value_using_implicit_type()**: Assertion failure if the
+  display handle was NULL, or if the feature's type could not be determined
+  (e.g. a manufacturer specific feature) and the output variable was not NULL
+  on entry.
+- **ddca_set_profile_related_values()** rejected a NULL display handle with
+  DDCRC_ARG.  As documented, it now uses the first display matching the
+  identifiers in the profile values string.
+- With option ***--enable-traced-function-stack***,
+  **ddca_get_profile_related_values()** and **ddca_set_profile_related_values()**
+  reported an empty traced function stack and invalidated it.
+- **ddca_get_feature_list_by_dref()** wrote debug messages to the terminal
+  for feature subsets DDCA_SUBSET_CAPABILITIES and DDCA_SUBSET_CUSTOM.
+- Segmentation fault if a required pointer argument was NULL in
+  **ddca_set_table_vcp_value()**, **ddca_set_any_vcp_value()**,
+  **ddca_format_any_vcp_value_by_dref()**,
+  **ddca_format_non_table_vcp_value_by_dref()**,
+  **ddca_format_table_vcp_value_by_dref()**, and
+  **ddca_get_current_display_sleep_multiplier()**.  They now return DDCRC_ARG.
+  **ddca_report_parsed_capabilities()** now does nothing if passed NULL.
 
 ### Building
 
