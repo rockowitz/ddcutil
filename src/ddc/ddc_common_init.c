@@ -428,6 +428,8 @@ STATIC void init_algorithm_options(Parsed_Cmd * parsed_cmd) {
 #ifdef WATCH_DISPLAYS
    if (parsed_cmd->resume_after_sleep_ms >= 0)
       pause_after_resume_ms = parsed_cmd->resume_after_sleep_ms;
+   if (parsed_cmd->eacces_retry_ms >= 0)
+      max_eacces_retry_ms = parsed_cmd->eacces_retry_ms;
 #endif
    if (parsed_cmd->flags & CMD_FLAG_ENABLE_EARLY_PERMISSION_CHECKS) {
 #ifdef WATCH_DISPLAYS
