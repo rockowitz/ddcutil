@@ -204,8 +204,8 @@ read_vcp_file(const char * fn)
          }
       }
       errinfo_free(err);
-      g_ptr_array_free(g_line_array, true);
    }
+   g_ptr_array_free(g_line_array, true);
 
    DBGMSF(debug, "Returning: %p  ", data );
    return data;
@@ -234,6 +234,7 @@ app_loadvcp_by_file(const char * fn, Display_Handle * dh) {
    if (!pdata) {
       // Redundant, read_vcp_file() issues message:
       // f0printf(ferr, "Unable to load VCP data from file: %s\n", fn);
+      ddcrc = DDCRC_BAD_DATA;   // file unreadable or invalid
    }
    else {
       if (verbose || debug) {
