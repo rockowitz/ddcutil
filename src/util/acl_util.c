@@ -80,9 +80,10 @@ GPtrArray * rpt_facl_collect0(
        g_ptr_array_add(collector, s);
     }
     ntsa_free(ntsa,  true);
-    g_ptr_array_free(lines, false);
+    g_ptr_array_free(lines, true);    // strings are owned by ntsa
 
     // free(text); // invalid free(), sample code  had acl_free_text()
+    acl_free(text);
     acl_free(acl);
 
 bye:
