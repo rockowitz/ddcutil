@@ -405,10 +405,10 @@ void xrpt_label_collect(Byte opts, int depth, const char * title, GPtrArray * co
             if (rpt_get_ornamentation_enabled())
                get_msg_decoration(prefix, 100, redirect_reports_to_syslog);
             if (redirect_reports_to_syslog) {
-               syslog(LOG_NOTICE, "%s%s%*s",
+               syslog(LOG_NOTICE, "%s%s%*s%s",
                      (tag_output) ? "++" : "",
                      prefix,
-                     rpt_get_indent(depth), title);
+                     rpt_get_indent(depth), "", title);
             }
             else {
                f0printf(rpt_cur_output_dest(), "%s%s%*s%s\n",
