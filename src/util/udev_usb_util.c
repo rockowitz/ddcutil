@@ -392,6 +392,7 @@ Udev_Usb_Devinfo * get_udev_usb_devinfo(char * subsystem, char * simple_devname)
    struct udev_enumerate *enumerate;
    struct udev_list_entry *dev_list_entry;
    struct udev_device *dev;
+   struct udev_device *dev0;   // the device itself, owns its parent dev
 
    Udev_Usb_Devinfo * result = NULL;
 
@@ -415,12 +416,12 @@ Udev_Usb_Devinfo * get_udev_usb_devinfo(char * subsystem, char * simple_devname)
          and create a udev_device object (dev) representing it */
       const char * path = udev_list_entry_get_name(dev_list_entry);
       // printf("path: %s\n", path);
-      dev = udev_device_new_from_syspath(udev, path);
+      dev0 = udev_device_new_from_syspath(udev, path);
 
       // udev_device_get_devnode() returns the path to the device node
       //   itself in /dev, e.g. /dev/hidraw3, /dev/usb/hiddev2
       if (debug)
-         printf("(%s) Device Node Path: %s\n", __func__, udev_device_get_devnode(dev));
+         printf("(%s) Device Node Path: %s\n", __func__, udev_device_get_devnode(dev0));
 
       // report_udev_device(dev, 1);
 
@@ -430,10 +431,12 @@ Udev_Usb_Devinfo * get_udev_usb_devinfo(char * subsystem, char * simple_devname)
          subsystem/devtype pair of "usb"/"usb_device". This will
          be several levels up the tree, but the function will find
          it.*/
-      dev = udev_device_get_parent_with_subsystem_devtype(
-             dev,
-             "usb",
-             "usb_device");
+      // The parent is owned by dev0 and must not be unref'd separately.
+      dev = (dev0) ? udev_device_get_parent_with_subsystem_devtype(
+                        dev0,
+                        "usb",
+                        "usb_device")
+                   : NULL;
       if (!dev) {
          printf("(%s) Unable to find parent USB device for subsystem %s, device %s.",
                 __func__, subsystem, simple_devname);
@@ -466,15 +469,16 @@ Udev_Usb_Devinfo * get_udev_usb_devinfo(char * subsystem, char * simple_devname)
          const char *  sbusnum = udev_device_get_sysattr_value(dev, "busnum");
          const char *  sdevnum = udev_device_get_sysattr_value(dev, "devnum");
 
-         result = calloc(1, sizeof(Udev_Usb_Devinfo));
-         //are these decimal or hex numbers?
-         result->busno = atoi(sbusnum);
-         result->devno = atoi(sdevnum);
+         if (sbusnum && sdevnum) {
+            result = calloc(1, sizeof(Udev_Usb_Devinfo));
+            //are these decimal or hex numbers?
+            result->busno = atoi(sbusnum);
+            result->devno = atoi(sdevnum);
+         }
 
          // report_udev_device(dev, 1);
-
-         udev_device_unref(dev);
       }
+      udev_device_unref(dev0);   // also frees its parent dev
    }
    /* Free the enumerator object */
    udev_enumerate_unref(enumerate);
