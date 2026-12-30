@@ -52,6 +52,7 @@ static bool is_hid_monitor_rdesc(const char * fn) {
    DBGMSF(debug, "First line: %s", first_line);
    if ( first_line && str_starts_with( first_line, "05 80"))
       result = true;
+   free(first_line);
 
    DBGMSF(debug, "fn=%s, returning: %s", fn, sbool(result));
    return result;
@@ -177,7 +178,7 @@ static void probe_hiddev(int depth) {
       else {
          int fd = usb_open_hiddev_device(curfn, CALLOPT_RDONLY);    // do not emit error msg
          if (fd < 0) {      // fd is -errno
-             rpt_vstring(depth, "Unable to open device %s: %s", curfn, strerror(errno));
+             rpt_vstring(depth, "Unable to open device %s: %s", curfn, strerror(-fd));
              Usb_Detailed_Device_Summary * devsum = lookup_udev_usb_device_by_devname(curfn, true);
              if (devsum) {
                 // rpt_vstring(d1, "Detailed device summary for testing: ");
@@ -261,8 +262,8 @@ static void probe_hiddev(int depth) {
 
              }
              free(cgname);
+             close(fd);
          }
-         close(fd);
       }
    }
 
