@@ -4,7 +4,7 @@
  *  and applicable multipliers.
  */
 
-// Copyright (C) 2019-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2019-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <assert.h>
@@ -315,7 +315,7 @@ void tuned_sleep_with_trace(
 
    if (deferrable_sleep) {
       uint64_t new_deferred_time =
-            cur_realtime_nanosec() + (1000 *1000) * (int) adjusted_sleep_time_millis;
+            cur_realtime_nanosec() + (uint64_t) adjusted_sleep_time_millis * (1000*1000);  // 64 bit, int overflows above 2147 ms
       if (new_deferred_time > dh->dref->next_i2c_io_after) {
          dh->dref->next_i2c_io_after = new_deferred_time;
          DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE,
