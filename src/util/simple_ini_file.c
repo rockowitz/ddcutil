@@ -74,9 +74,11 @@ bool is_kv(char * s, char ** key_loc, char ** value_loc) {
    bool debug = false;
    DBGF(debug, "Starting. s->|%s|\n", s);
    bool result = false;
-   char * colon = strchr(s,':');
-   if (!colon)
-      colon = strchr(s,'=');
+   // The key ends at the first ':' or '=', whichever comes first, so that
+   // a value may itself contain either character.
+   char * colon = s + strcspn(s, ":=");
+   if (*colon == '\0')
+      colon = NULL;
    if (colon) {
       char * untrimmed_key = substr(s, 0, colon-s);  // allocates untrimmed_key
       char * key = strtrim( untrimmed_key );         // allocates key
