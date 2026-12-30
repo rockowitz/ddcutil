@@ -257,7 +257,7 @@ void probe_logs(Env_Accumulator * accum) {
    bool log_daemon_found     = false;        // Raspbian
    bool log_syslog_found     = false;        // Ubuntu, Raspbian
    bool log_kern_found       = false;        // Raspbian
- //bool log_journalctl_found = false;        // Debian, Raspbian
+   bool log_journalctl_found = false;        // Debian, Raspbian
    bool log_messages_found   = false;        // Raspbian
    bool log_dmesg_found      = false;
 
@@ -321,9 +321,9 @@ void probe_logs(Env_Accumulator * accum) {
 
    // has a few more lines from nvidia-persistence, lines have timestamp, hostname, and subsystem
    rpt_title("Scanning journalctl output for I2C related entries...", depth+1);
-   log_dmesg_found = probe_cmd("journalctl --no-pager --boot", drivers_plus_addl_matches, /*ignore_case*/ true, 0, depth+1);
-   if (log_dmesg_found)
-      logs_found |= LOG_DMESG;
+   log_journalctl_found = probe_cmd("journalctl --no-pager --boot", drivers_plus_addl_matches, /*ignore_case*/ true, 0, depth+1);
+   if (log_journalctl_found)
+      logs_found |= LOG_JOURNALCTL;
     rpt_nl();
 
    // *** Xorg.0.log ***
