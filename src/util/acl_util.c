@@ -216,127 +216,155 @@ bye:
 }
 
 
+#define ACL_PERM_BIT_READ    0x04
+#define ACL_PERM_BIT_WRITE   0x02
+#define ACL_PERM_BIT_EXECUTE 0x01
+
+/** Converts an ACL permission set to a bit mask of ACL_PERM_BIT_ values.
+ *
+ *  @param  permset  permission set
+ *  @return bit mask
+ */
+static int permset_to_bits(acl_permset_t permset) {
+   int bits = 0;
+   if (acl_get_perm(permset, ACL_READ) == 1)
+      bits |= ACL_PERM_BIT_READ;
+   if (acl_get_perm(permset, ACL_WRITE) == 1)
+      bits |= ACL_PERM_BIT_WRITE;
+   if (acl_get_perm(permset, ACL_EXECUTE) == 1)
+      bits |= ACL_PERM_BIT_EXECUTE;
+   return bits;
+}
+
+
+/** Finds the entry in an ACL for a given tag and, for ACL_USER and
+ *  ACL_GROUP, qualifier, and returns its effective permissions.
+ *
+ *  @param  acl         ACL to search
+ *  @param  tag         ACL_USER, ACL_GROUP, or ACL_GROUP_OBJ
+ *  @param  id          uid for ACL_USER, gid for ACL_GROUP, ignored for ACL_GROUP_OBJ
+ *  @param  perms_loc   where to return the effective permissions, as ACL_PERM_BIT_ values
+ *  @return true if the entry was found, false if not
+ *
+ *  @remark
+ *  Every entry is examined.  A named user or named group entry whose
+ *  qualifier does not match does not end the search.
+ *
+ *  @remark
+ *  If the ACL has a mask entry, the permissions of ACL_USER, ACL_GROUP, and
+ *  ACL_GROUP_OBJ entries are limited by the mask, as the kernel does when
+ *  checking access.
+ */
+static bool find_acl_entry_perms(acl_t acl, acl_tag_t tag, uid_t id, int * perms_loc) {
+   acl_entry_t entry;
+   acl_tag_t   entry_tag;
+   bool found = false;
+   int  entry_perms = 0;
+   int  mask_perms  = ACL_PERM_BIT_READ | ACL_PERM_BIT_WRITE | ACL_PERM_BIT_EXECUTE;
+
+   int entry_id = ACL_FIRST_ENTRY;
+   while (acl_get_entry(acl, entry_id, &entry) == 1) {
+      entry_id = ACL_NEXT_ENTRY;
+      if (acl_get_tag_type(entry, &entry_tag) == -1) {
+         SIMPLE_STD_SYSLOG(LOG_ERR, "acl_get_tag_type() failed");
+         break;
+      }
+      acl_permset_t permset;
+      if (entry_tag == ACL_MASK) {
+         if (acl_get_permset(entry, &permset) != -1)
+            mask_perms = permset_to_bits(permset);
+      }
+      else if (!found && entry_tag == tag) {
+         bool match = false;
+         if (tag == ACL_GROUP_OBJ) {
+            match = true;
+         }
+         else if (tag == ACL_USER) {
+            uid_t * uidp = (uid_t *) acl_get_qualifier(entry);
+            if (uidp) {
+               match = (*uidp == id);
+               acl_free(uidp);
+            }
+         }
+         else if (tag == ACL_GROUP) {
+            gid_t * gidp = (gid_t *) acl_get_qualifier(entry);
+            if (gidp) {
+               match = (*gidp == (gid_t) id);
+               acl_free(gidp);
+            }
+         }
+         if (match && acl_get_permset(entry, &permset) != -1) {
+            entry_perms = permset_to_bits(permset);
+            found = true;
+         }
+      }
+   }
+
+   if (found)
+      *perms_loc = entry_perms & mask_perms;
+   return found;
+}
+
+
 /** Returns the POSIX ACL for a given user and file.
  *
  *  @param  fqfn  fully qualified file name
  *  @param  uid   user id
- *  @return 3 character string, e.g. "rwx" indicating
- *          permissions.  Caller must free.
+ *  @return 3 character string, e.g. "rwx" indicating the effective
+ *          permissions of the named user entry, i.e. limited by the ACL mask,
+ *          NULL if there is no named user entry for **uid**.
+ *          Caller must free.
  */
 char * get_user_acl(const char * fqfn, uid_t uid) {
    bool debug  = false;
-
-   acl_entry_t entry;
-   acl_tag_t tag;
 
    char * perms = NULL;
    acl_t acl = acl_get_file(fqfn, ACL_TYPE_ACCESS);
    if (acl == NULL) {
        SIMPLE_STD_SYSLOG(LOG_WARNING, "acl_get_file(\"%s\") failed. errno=%d", fqfn, errno);
-       goto bye;
    }
-
-   int entry_id = ACL_FIRST_ENTRY;
-   while (true) {
-       if (acl_get_entry(acl, entry_id, &entry) != 1) {
-           break;   /* no more entries */
-       }
-
-       if (acl_get_tag_type(entry, &tag) == -1) {
-          SIMPLE_STD_SYSLOG(LOG_ERR, "acl_get_tag_type() failed");
-           break;
-       }
-
-      if (tag == ACL_USER) {
-         uid_t *uidp = (uid_t *)acl_get_qualifier(entry);
-         if (uidp) {
-            if (*uidp == uid) {
-               acl_permset_t permset;
-               if (acl_get_permset(entry, &permset) != -1) {
-                  perms = g_strdup_printf("%c%c%c",
-                               acl_get_perm(permset, ACL_READ) ? 'r' : '-',
-                               acl_get_perm(permset, ACL_WRITE) ? 'w' : '-',
-                               acl_get_perm(permset, ACL_EXECUTE) ? 'x' : '-');
-               }
-            }
-            acl_free(uidp);
-            break;
-         }
+   else {
+      int bits = 0;
+      if (find_acl_entry_perms(acl, ACL_USER, uid, &bits)) {
+         perms = g_strdup_printf("%c%c%c",
+                      (bits & ACL_PERM_BIT_READ)    ? 'r' : '-',
+                      (bits & ACL_PERM_BIT_WRITE)   ? 'w' : '-',
+                      (bits & ACL_PERM_BIT_EXECUTE) ? 'x' : '-');
       }
-      entry_id = ACL_NEXT_ENTRY;
+      acl_free(acl);
    }
 
-   acl_free(acl);
-
-bye:
    DBGF(debug, "fqfn=%s, uid=%d, persm=%s", fqfn, uid, perms);
    return perms;
 }
 
 
+/** Reports whether the ACL entry for a given tag and id grants both read
+ *  and write permission, after applying the ACL mask.
+ *
+ *  @param  fqfn  fully qualified file name
+ *  @param  tag   ACL_USER, ACL_GROUP, or ACL_GROUP_OBJ
+ *  @param  id    uid for ACL_USER, gid for ACL_GROUP, ignored for ACL_GROUP_OBJ
+ *  @return true if the entry exists and its effective permissions include
+ *          read and write, false otherwise
+ */
 bool is_acl_rw(const char * fqfn, acl_tag_t tag, uid_t id) {
    bool debug  = false;
 
-   acl_entry_t entry;
-   acl_tag_t   entry_tag;
-
    bool result = false;
-
    acl_t acl = acl_get_file(fqfn, ACL_TYPE_ACCESS);
    if (acl == NULL) {
        SIMPLE_STD_SYSLOG(LOG_WARNING, "acl_get_file(\"%s\") failed. errno=%d", fqfn, errno);
-       goto bye;
+   }
+   else {
+      int bits = 0;
+      if (find_acl_entry_perms(acl, tag, id, &bits)) {
+         int rw = ACL_PERM_BIT_READ | ACL_PERM_BIT_WRITE;
+         result = ((bits & rw) == rw);
+      }
+      acl_free(acl);
    }
 
-   int entry_id = ACL_FIRST_ENTRY;
-   while (true) {
-       if (acl_get_entry(acl, entry_id, &entry) != 1) {
-           break;   /* no more entries */
-       }
-
-       if (acl_get_tag_type(entry, &entry_tag) == -1) {
-          SIMPLE_STD_SYSLOG(LOG_ERR, "acl_get_tag_type() failed");
-          break;
-       }
-
-      if (tag == ACL_USER && entry_tag == ACL_USER) {
-         uid_t *uidp = (uid_t *)acl_get_qualifier(entry);
-         if (uidp) {
-            if (*uidp == id) {
-               acl_permset_t permset;
-               if (acl_get_permset(entry, &permset) != -1)
-                  result = acl_get_perm(permset, ACL_READ) && acl_get_perm(permset, ACL_WRITE);
-            }
-            acl_free(uidp);
-            break;
-         }
-      }
-      else if (entry_tag == ACL_GROUP_OBJ && tag == ACL_GROUP_OBJ) {
-         acl_permset_t permset;
-         if (acl_get_permset(entry, &permset) != -1) {
-            result = acl_get_perm(permset, ACL_READ) && acl_get_perm(permset, ACL_WRITE);
-         }
-         break;
-      }
-      else if (entry_tag == ACL_GROUP && tag == ACL_GROUP) {
-         gid_t *gidp = (gid_t *)acl_get_qualifier(entry);
-         if (gidp) {
-            if (*gidp == id) {
-               acl_permset_t permset;
-               if (acl_get_permset(entry, &permset) != -1)
-                  result = acl_get_perm(permset, ACL_READ) && acl_get_perm(permset, ACL_WRITE);
-            }
-            acl_free(gidp);
-            break;
-         }
-      }
-
-      entry_id = ACL_NEXT_ENTRY;
-   }
-
-   acl_free(acl);
-
-bye:
    DBGF(debug, "fqfn=%s, tag=%d, id=%d, result=%s", fqfn, tag, id, sbool(result));
    return result;
 }
