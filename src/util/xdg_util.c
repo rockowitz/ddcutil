@@ -5,7 +5,7 @@
  *  See https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html
  */
 
-// Copyright (C) 2020-2024 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2020-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <assert.h>
@@ -442,7 +442,8 @@ char * find_xdg_config_file(
  *
  *  \param  application   subdirectory name
  *  \param  simple_fn     file name within subdirectory
- *  \return fully qualified file name, or NULL if not found.
+ *  \return fully qualified file name, or NULL if not found
+ *          or if neither $XDG_CACHE_HOME nor $HOME is set.
  *
  *  Caller is responsible for freeing the returned string.
  */
@@ -452,13 +453,14 @@ char * find_xdg_cache_file(
 {
    bool debug = false;
    char * result = NULL;
-   char * path = xdg_cache_home_dir();
-   assert(path);   // will be null if $HOME not set, how to handle?
-   result = find_xdg_path_file(
-                path,
-                application,
-                simple_fn);
-   free(path);
+   char * path = xdg_cache_home_dir();   // NULL if $HOME not set
+   if (path) {
+      result = find_xdg_path_file(
+                   path,
+                   application,
+                   simple_fn);
+      free(path);
+   }
    if (debug)
       printf("(%s) application=%s, simple_fn=%s, returning: %s\n",
               __func__, application, simple_fn, result);
@@ -470,7 +472,8 @@ char * find_xdg_cache_file(
  *
  *  \param  application   subdirectory name
  *  \param  simple_fn     file name within subdirectory
- *  \return fully qualified file name, or NULL if not found.
+ *  \return fully qualified file name, or NULL if not found
+ *          or if neither $XDG_STATE_HOME nor $HOME is set.
  *
  *  Caller is responsible for freeing the returned string.
  */
@@ -480,13 +483,14 @@ char * find_xdg_state_file(
 {
    bool debug = false;
    char * result = NULL;
-   char * path = xdg_state_home_dir();
-   assert(path);   // will be null if $HOME not set, how to handle?
-   result = find_xdg_path_file(
-                path,
-                application,
-                simple_fn);
-   free(path);
+   char * path = xdg_state_home_dir();   // NULL if $HOME not set
+   if (path) {
+      result = find_xdg_path_file(
+                   path,
+                   application,
+                   simple_fn);
+      free(path);
+   }
    if (debug)
       printf("(%s) application=%s, simple_fn=%s, returning: %s\n",
               __func__, application, simple_fn, result);
