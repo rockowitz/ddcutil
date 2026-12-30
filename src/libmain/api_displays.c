@@ -1628,12 +1628,10 @@ ddca_report_displays(bool include_invalid_displays, int depth) {
    // ddca_redetect_displays() frees.  Participating in the quiesce protocol
    // makes redetect wait for an in-flight report to finish, and makes a report
    // that starts during redetect return DDCRC_QUIESCED (a negative value)
-   // rather than touch freed drefs.
+   // rather than touch freed drefs.  Likewise, after failed library
+   // initialization API_PROLOGX() returns DDCRC_UNINITIALIZED.
    API_PROLOGX(debug, RESPECT_QUIESCE, "");
-   int display_ct = 0;
-   if (!library_initialization_failed) {
-      display_ct = ddc_report_displays(include_invalid_displays, depth);
-   }
+   int display_ct = ddc_report_displays(include_invalid_displays, depth);
    DBGTRC_NOPREFIX(debug, DDCA_TRC_API, "Returning: %d", display_ct);
    DISABLE_API_CALL_TRACING();
    API_EPILOG_NO_RETURN(debug, RESPECT_QUIESCE, "");
@@ -1761,6 +1759,7 @@ ddca_get_current_display_sleep_multiplier(
    bool debug = false;
    free_thread_error_detail();
     API_PROLOGX(debug, NORESPECT_QUIESCE, "ddca_dref=%p", ddca_dref);
+    API_PRECOND_W_EPILOG(NORESPECT_QUIESCE, multiplier_loc);
 
     assert(library_initialized);
     Display_Ref * dref = NULL;
