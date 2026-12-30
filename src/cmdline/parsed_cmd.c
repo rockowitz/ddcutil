@@ -116,6 +116,8 @@ Parsed_Cmd *  new_parsed_cmd() {
    parsed_cmd->min_dynamic_multiplier = -1.0;
    parsed_cmd->i2c_bus_check_async_min = -1;
    parsed_cmd->ddc_check_async_min = -1;
+   parsed_cmd->resume_after_sleep_ms = -1;   // -1: not specified, use default
+   parsed_cmd->eacces_retry_ms = -1;         // -1: not specified, use default
    parsed_cmd->i1 = -1;               // if set, values are >= 0
    parsed_cmd->max_setvcp_and_verify_tries = DEFAULT_MAX_SETVCP_VERIFY_TRIES;
    parsed_cmd->syslog_level = DDCA_SYSLOG_NOT_SET;   // 0 is DDCA_SYSLOG_NEVER
@@ -220,7 +222,7 @@ void dbgrpt_parsed_cmd(Parsed_Cmd * parsed_cmd, int depth) {
       rpt_int( "argct",       NULL,  parsed_cmd->argct, d1);
       int ndx = 0;
       for (ndx = 0; ndx < parsed_cmd->argct; ndx++) {
-         printf("   argument %d:  %s\n", ndx, parsed_cmd->args[ndx]);
+         rpt_vstring(d1, "argument %d:  %s", ndx, parsed_cmd->args[ndx]);
       }
       rpt_str( "output_level",     NULL, output_level_name(parsed_cmd->output_level),           d1);
       rpt_str ("MCCS version spec", NULL, format_vspec(parsed_cmd->mccs_vspec),                 d1);
