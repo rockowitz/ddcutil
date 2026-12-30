@@ -292,12 +292,8 @@ void one_pci_device(
    }
 
    char rpath[PATH_MAX];
-   // without assignment, get warning that return value of realpath() is not used
-   // causes compilation failures since all warnings treated as errors
-   _Pragma("GCC diagnostic push")
-   _Pragma("GCC diagnostic ignored \"-Wunused-result\"")
-   realpath(dir_fn, rpath);
-   _Pragma("GCC diagnostic pop")
+   if (!realpath(dir_fn, rpath))
+      g_strlcpy(rpath, "(realpath() failed)", sizeof(rpath));
 
    // DBGMSG("dirname=%s, filename=%s, pb1=%s, rpath=%s", dirname, filename, pb1, rpath);
    rpt_nl();
