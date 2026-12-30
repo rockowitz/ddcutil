@@ -447,7 +447,8 @@ csb_free(Circular_String_Buffer * csb, bool free_strings) {
 
 /** All the strings in a #Circular_String_Buffer are moved to  a newly
  *  allocated GPtrArray. The count of lines in the now empty #Circular_String_Buffer
- *  is set to 0.
+ *  is set to 0, and its slots are cleared, so the buffer no longer references
+ *  the moved strings.
  *
  *   @param csb pointer to #Circular_String_Buffer to convert
  *   @return    newly allocated #GPtrArray
@@ -470,6 +471,7 @@ csb_to_g_ptr_array(Circular_String_Buffer * csb) {
       // printf("(%s) line %d, |%s|\n", __func__, ndx, s);
 
       g_ptr_array_add(pa, s);
+      csb->lines[pos] = NULL;   // now owned by pa
    }
    csb->ct = 0;
    return pa;
@@ -1652,13 +1654,13 @@ int bs32_count(
 
 bool bs32_contains(Bit_Set_32 flags, uint8_t val) {
    assert(val < BIT_SET_32_MAX);
-   bool result = flags & (1 << val);
+   bool result = flags & ((uint32_t)1 << val);
    return result;
 }
 
 
 Bit_Set_32 bs32_insert(Bit_Set_32 flags, uint8_t val) {
-   Bit_Set_32 result = flags | (1 << val);
+   Bit_Set_32 result = flags | ((uint32_t)1 << val);
    return result;
 }
 
