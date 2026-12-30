@@ -322,6 +322,16 @@ minor bug fixes for specific situations.
   2147 milliseconds (e.g. with a large ***--sleep-multiplier***) was skipped.
 - Writing a table feature value longer than 256 bytes sent the wrong offset in
   the requests for bytes 256 and above.
+- A negative value for option ***--display***, ***--bus*** or ***--hiddev*** was
+  ignored, so the command operated on the first display.
+- Option ***--usb*** accepted negative numbers and trailing characters.
+- Option ***--i2c-bus-checks-async-min*** also set the threshold for option
+  ***--ddc-checks-async-min*** to 0.  Option ***--max-eacces-retry-ms*** had no
+  effect.
+- Values of options ***--pause-after-resume-ms*** and ***--max-eacces-retry-ms***
+  greater than 32767, and of ***--poll-watch-loop-millisec*** and
+  ***--xevent-watch-loop-millisec*** greater than 65535, were truncated instead
+  of being rejected.
 
 ### Shared Library
 
@@ -431,6 +441,12 @@ The released library file is libddcutil.so.5.6.3.
   another thread.
 - With option ***--profile-api***, the profile report issued a GLib-CRITICAL
   message for a thread that had not yet completed a profiled API call.
+- Option ***--version***, ***--help*** or ***--hh*** in the libopts string of
+  **ddca_init2()**, or in the [libddcutil] section of the configuration file,
+  ended the client program.  These options are now reported as errors.
+- When **ddca_init2()** was called with option DDCA_INIT_OPTIONS_DISABLE_CONFIG_FILE
+  and no libopts string, the pause after resume from sleep was 0 instead of the
+  default.
 
 ### Building
 
