@@ -499,7 +499,9 @@ rpt_attr_binary(
    bool found = false;
    if (value_loc)
       *value_loc = NULL;
-   GByteArray * bytes = read_binary_file(pb1, /*estimated size=*/ 256, true);
+   // verbose=false: a missing file is reported by rpt_attr_output() below,
+   // which honors set_rpt_sysfs_attr_silent() and depth < 0
+   GByteArray * bytes = read_binary_file(pb1, /*estimated size=*/ 256, /*verbose=*/ false);
    if (bytes) {
       if (bytes->len > 0) {
          found = true;
