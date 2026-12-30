@@ -48,17 +48,17 @@ int query_proc_modules_for_video() {
          // Per Issue 354, user encountered segfault if built with
          // -flto (Link Time Optimization).  For an unclear reason,
          // initializing the destination string variables solves the problem.
-         char mod_name[32] = {};
+         char mod_name[64] = {};           // kernel limit is 55 characters
          int  mod_size;
          int  mod_instance_ct;
-         char mod_dependencies[500] = {};
+         char * mod_dependencies = NULL;   // allocated by sscanf(), no length limit
          char mod_load_state[10] = {};     // one of: Live Loading Unloading
          char mod_addr[30] = {};
-         int piece_ct = sscanf(curline, "%s %d %d %s %s %s",
+         int piece_ct = sscanf(curline, "%63s %d %d %ms %9s %29s",
                                mod_name,
                                &mod_size,
                                &mod_instance_ct,
-                               mod_dependencies,
+                               &mod_dependencies,
                                mod_load_state,
                                mod_addr);
          if (piece_ct != 6) {
@@ -76,6 +76,7 @@ int query_proc_modules_for_video() {
          else if ( starts_with_any(mod_name, (const char **) get_prefix_match_names()) >= 0 ) {
             rpt_vstring(d1,"Found other loaded module:      %s", mod_name);
          }
+         free(mod_dependencies);
       }
    }
    g_ptr_array_free(garray, true);
