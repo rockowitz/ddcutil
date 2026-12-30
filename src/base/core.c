@@ -1195,27 +1195,33 @@ end_capture(void) {
    char * result = NULL;
    // printf("(%s) Starting.\n", __func__);
    assert(fdesc->in_memory_file);
-   if (fflush(fdesc->in_memory_file) < 0) {
-      fclose(fdesc->in_memory_file);
-      SEVEREMSG("flush() failed. errno=%d", errno);
-      // return g_strdup(result);
+   int flush_errno = 0;
+   int fclose_errno = 0;
+   if (fflush(fdesc->in_memory_file) < 0)
+      flush_errno = errno;
+   // n. open_memstream() maintains a null byte at end of buffer, not included in in_memory_bufsize
+   if (!flush_errno)
+      result = g_strdup(fdesc->in_memory_bufstart);
+   // fclose() releases the stream even if it fails, so a new one is always
+   // created by the next start_capture()
+   if (fclose(fdesc->in_memory_file) < 0)
+      fclose_errno = errno;
+   fdesc->in_memory_file = NULL;
+   free(fdesc->in_memory_bufstart);
+   fdesc->in_memory_bufstart = NULL;
+   if (flush_errno || fclose_errno) {
+      free(result);
       result = g_strdup("\0");
    }
-   else {
-      // n. open_memstream() maintains a null byte at end of buffer, not included in in_memory_bufsize
-      result = g_strdup(fdesc->in_memory_bufstart);
-      if (fclose(fdesc->in_memory_file) < 0) {
-         SEVEREMSG("fclose() failed. errno=%d", errno);
-         result = g_strdup("\0");
-      }
-      else {
-         free(fdesc->in_memory_bufstart);
-         fdesc->in_memory_file = NULL;
-      }
-   }
+
    set_fout_to_default();
    if (fdesc->flags & DDCA_CAPTURE_STDERR)
       set_ferr_to_default();
+   // report only after output is no longer directed to the closed stream
+   if (flush_errno)
+      SEVEREMSG("flush() failed. errno=%d", flush_errno);
+   if (fclose_errno)
+      SEVEREMSG("fclose() failed. errno=%d", fclose_errno);
    redirect_reports_to_syslog = fdesc->saved_rpt_to_syslog;
    fdesc->in_memory_capture_active = false;
    // traced_function_stack_suspended = false;
