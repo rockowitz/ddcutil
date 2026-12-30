@@ -246,12 +246,19 @@ bye:
 
 /** Reads an entire file as a single string.
  *  As a precaution, a trailing \0 is appended to the returned value.
+ *  A file that is shorter than its reported size, such as a sysfs
+ *  attribute, is read in full.
  *
  *  The caller is responsible for freeing the returned buffer.
  *
  *  @param  filename   file name
  *  @param  verbose    white error message to stderr if unable to read
  *  @return pointer to newly allocated buffer, NULL if file not read
+ *
+ *  @remark
+ *  The file is read only as far as its reported size.  A file that reports
+ *  a size of 0, such as a /proc file, is returned as an empty string.
+ *  Use file_getlines() for such files.
  */
 char *
 read_file_single_string(const char * filename, bool verbose) {
@@ -261,6 +268,15 @@ read_file_single_string(const char * filename, bool verbose) {
    if (!fp) {
       if (verbose)
          fprintf(stderr, "Error opening \"%s\", %s\n", filename, strerror(errno));
+      goto bye;
+   }
+
+   // fopen() succeeds on a directory, but its reported size is not usable
+   struct stat statbuf;
+   if (fstat(fileno(fp), &statbuf) == 0 && S_ISDIR(statbuf.st_mode)) {
+      if (verbose)
+         fprintf(stderr, "Error reading \"%s\", %s\n", filename, strerror(EISDIR));
+      fclose(fp);
       goto bye;
    }
 
@@ -277,10 +293,19 @@ read_file_single_string(const char * filename, bool verbose) {
      fseek(fp, 0, SEEK_SET);
      buffer = malloc (length+1);
      assert(buffer);
-     size_t len1 = fread(buffer, 1, length, fp);   // len1 assignment to avoid unused result error
-     assert(len1 == length);
+     // len1 can be less than length, e.g. for a sysfs attribute, whose
+     // reported size is a page
+     size_t len1 = fread(buffer, 1, length, fp);
+     if (len1 < length && ferror(fp)) {
+        if (verbose)
+           fprintf(stderr, "Error reading \"%s\"\n", filename);
+        free(buffer);
+        buffer = NULL;
+     }
+     else {
+        buffer[len1] = '\0';    // ensure there's a trailing null
+     }
      fclose (fp);
-     buffer[len1] = '\0';    // ensure there's a trailing null
    }
 
 bye:
@@ -1125,9 +1150,13 @@ rek_mkdir(
       if (result == 0) {
          DBGF(debug, "Creating path %s", path0);
          if ( mkdir(path0, 0777) < 0) {
-            result = -errno;
-            if (ferr)
-               f0printf(ferr, "Unable to create '%s', %s\n", path0, strerror(errno));
+            int errsv = errno;
+            // EEXIST: created concurrently, or path has a trailing '/'
+            if ( !(errsv == EEXIST && directory_exists(path0)) ) {
+               result = -errsv;
+               if (ferr)
+                  f0printf(ferr, "Unable to create '%s', %s\n", path0, strerror(errsv));
+            }
          }
       }
    }
