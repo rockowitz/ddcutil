@@ -211,19 +211,6 @@ ddca_rc_desc(
  * If the returned status code is other than **DDCRC_OK**, a detailed
  * error report can be obtained using #ddca_get_error_detail().
  *
- * @remark
- * Prior to release 2.0.0, which introduced predecessor function #ddca_init(),
- * library initialization was implicit. For backward compatibility with earlier
- * programs, explicit initialization using an initialization function is not
- * required.  Any function depending on library initialization, i.e. most API
- * functions, automatically calls #ddca_init2() to perform initialization if
- * necessary, with arguments such that initialization can never fail.  In
- * particular, the user's ddcutil configuration file is not processed.
- *
- * It is expected that implicit initialization will be eliminated in a future
- * ddcutil release. All new programs using libddcutil should start with
- * this function.
- *
  * @since 2.0.0
  */
 DDCA_Status
@@ -235,7 +222,7 @@ ddca_init(const char *      libopts,
 /** Performs library initialization.
  *
  *  @param[in]  library_options  string of **libddcutil** options
- *  @param[in]  syslog_level     severity cutoff for system log
+ *  @param[in]  syslog_level_arg severity cutoff for system log
  *  @param[in]  opts             option flags
  *  @param[out] infomsg_loc      if non-null, return null terminated list of
  *                               informational msgs here
@@ -251,6 +238,19 @@ ddca_init(const char *      libopts,
  *
  * The caller is responsible for freeing the null terminated list of
  * messages returned in infomsg_loc.
+ *
+ * @remark
+ * Prior to release 2.0.0, which introduced predecessor function #ddca_init(),
+ * library initialization was implicit. For backward compatibility with earlier
+ * programs, explicit initialization using an initialization function is not
+ * required.  Any function depending on library initialization, i.e. most API
+ * functions, automatically calls an internal form of #ddca_init2() to perform
+ * initialization if necessary, with arguments such that initialization can never
+ * fail. In particular, the user's ddcutil configuration file is not processed.
+ *
+ * It is expected that implicit initialization will be eliminated in a future
+ * ddcutil release. All new programs using libddcutil should start with
+ * this function.
  *
  * @since 2.1.0
  */
@@ -462,7 +462,7 @@ ddca_output_level_name(
 /** Given an external syslog level name returns the syslog level id.
  *
  *  @param[in]  name    e.g. ERROR
- *  @return syslog level id, DDCA_SYSLOG_NOT FOUND if invalid name
+ *  @return syslog level id, DDCA_SYSLOG_NOT SET if invalid name
  *
  *  @remark
  *  This is a convenience function.
@@ -531,7 +531,7 @@ ddca_get_display_refs(
       bool                include_invalid_displays,
       DDCA_Display_Ref**  drefs_loc);
 
-/** @deprecated use #ddca_get_get_display_info2
+/** @deprecated use #ddca_get_display_info2
  *  Gets publicly visible information about a display reference
  *
  *  The returned struct can simply be free()'d by the client.
@@ -618,7 +618,7 @@ void
 ddca_free_display_info_list(
       DDCA_Display_Info_List * dlist);
 
-/** @deprecated use report_display_info2()
+/** @deprecated use ddca_report_display_info2()
  *  Presents a report on a single display.
  *  The report is written to the current FOUT device for the current thread.
  *
@@ -823,10 +823,10 @@ ddca_did_repr(
 //
 
 /** @deprecated use #ddca_get_display_ref()
- *  Gets a display reference for a display identifier.
- *  Normally, this is a permanently allocated #DDCA_Display_Ref
- *  created by monitor detection and does not need to be freed.
- *  Use #ddca_free_display_ref() to safely free.
+ *  Returns a reference for a display described by a display identifier.
+ *
+ *  A #DDCA_Display_Ref is an opaque reference to an internal server data
+ *  structure whose life cycle is managed by libddcutil.
  *
  *  @param[in]  did      display identifier
  *  @param[out] dref_loc where to return display reference
@@ -843,9 +843,10 @@ ddca_create_display_ref(
       DDCA_Display_Ref*       dref_loc);
 
 
-/** Gets a display reference for a display identifier.
- *  This is a permanently allocated #DDCA_Display_Ref
- *  created by monitor detection and does not need to be freed.
+/** Returns a reference for a display described by a display identifier.
+ *
+ *  A #DDCA_Display_Ref is an opaque reference to an internal server data
+ *  structure whose life cycle is managed by libddcutil.
  *
  *  @param[in]  did      display identifier
  *  @param[out] dref_loc where to return display reference
@@ -1062,7 +1063,6 @@ ddca_report_parsed_capabilities_by_dh(
  *  information is written, including command codes.
  *
  *  @param[in]  parsed_capabilities  pointer to #DDCA_Capabilities struct
- *  @param[in]  ddca_dref            display reference
  *  @param[in]  depth  logical       indentation depth
  *
  *  @remark
@@ -1295,9 +1295,9 @@ ddca_get_simple_nc_feature_value_name_by_table(
       uint8_t                     feature_value,
       char**                      value_name_loc);
 
-/** Outputs a debugging report of the @DDCA_Feature_Metadata data structure.
+/** Outputs a debugging report of the #DDCA_Feature_Metadata data structure.
  *
- *  @param[in] md    pointer to @DDCA_Feature_Metadata instance
+ *  @param[in] md    pointer to #DDCA_Feature_Metadata instance
  *  @param[in] depth logical indentation depth
  */
 void
@@ -1708,12 +1708,12 @@ ddca_format_any_vcp_value_by_dref(
 //
 
 /** Sets a non-table VCP value by specifying its high and low bytes individually.
- *  If verification is enabled for the current thread, it read the feature
- *  after writing it to check that the operation was successful
+ *  If verification is enabled for the current thread, it reads the feature
+ *  value after writing it to check that the operation was successful
  *
  *  @deprecated
  *  Use #ddca_set_non_table_vcp_value2() and optionally
- *  #ddca_get_non_table_vcp_value() if verification is needed..
+ *  #ddca_get_non_table_vcp_value() if verification is needed,
  *
  *  @param[in]   ddca_dh             display handle
  *  @param[in]   feature_code        feature code
@@ -1831,7 +1831,7 @@ ddca_set_profile_related_values(
 /** Registers a function to be called when a change in display status is
  *  detected. It is not an error if the function is already registered.
  *
- *  @param[in] func   function of type #DDCA_Display_Detection_Callback_Func()
+ *  @param[in] func   function of type #DDCA_Display_Status_Callback_Func()
  *  @return    DDCRC_OK
  *  @retval    DDCRC_INVALID_OPERATION ddcutil not built with UDEV support,
  *                                     or not all video devices support DRM
@@ -1925,7 +1925,7 @@ ddca_start_watch_displays(DDCA_Display_Event_Class enabled_classes);
 DDCA_Status
 ddca_stop_watch_displays(bool wait);
 
-/** If the watch thread is currently executing returns, reports the
+/** If the watch thread is currently executing, reports the
  *  currently active display event classes as a bit flag.
  *
  *  @param  classes_loc  where to return bit flag
