@@ -1515,21 +1515,21 @@ bs256_iter_next(
  *  is non-null iff there are error messages, i.e. a 0 length array is never returned
  */
 Bit_Set_256 bs256_from_string(
-      char *                         unparsed_string,
+      const char *                   unparsed_string,
       Null_Terminated_String_Array * error_msgs_loc)
 {
     assert(unparsed_string);
     assert(error_msgs_loc);
     bool debug = false;
-    if (debug)
-       printf("(bs256_from_string) unparsed_string = |%s|\n", unparsed_string );
+    DBGF(debug, "unparsed_string = |%s|", unparsed_string);
 
     Bit_Set_256 result = EMPTY_BIT_SET_256;
     *error_msgs_loc = NULL;
     GPtrArray * errors = g_ptr_array_new();
 
-    // convert all commas to blanks
-    char * x = unparsed_string;
+    // convert all commas to blanks, in a copy so the argument is not modified
+    char * work = g_strdup(unparsed_string);
+    char * x = work;
     while (*x) {
        if (*x == ',')
           *x = ' ';
@@ -1537,13 +1537,12 @@ Bit_Set_256 bs256_from_string(
     }
 
     // gchar ** pieces = g_strsplit(features_work, " ", -1); // doesn't handle multiple blanks
-    Null_Terminated_String_Array pieces = strsplit(unparsed_string, " ");
+    Null_Terminated_String_Array pieces = strsplit(work, " ");
+    g_free(work);    // strsplit() copies the pieces
     int ntsal = ntsa_length(pieces);
-    if (debug)
-       printf("(bs256_from_string) ntsal=%d\n", ntsal );
+    // DBGF(debug, "ntsal=%d", ntsal);
     if (ntsal == 0) {
-       if (debug)
-          printf("(bs256_from_string) Empty string\n");
+       // DBGF(debug, "Empty string");
        g_ptr_array_free(errors, true);
     }
     else {
@@ -1552,23 +1551,19 @@ Bit_Set_256 bs256_from_string(
        for (; pieces[ndx] != NULL; ndx++) {
            // char * token = strtrim_r(pieces[ndx], trimmed_piece, 10);
            char * token = g_strstrip(pieces[ndx]);
-           if (debug)
-              printf("(parse_features_list) token= |%s|\n", token);
+           // DBGF(debug, "token= |%s|", token);
            Byte hex_value = 0;
            if ( any_one_byte_hex_string_to_byte_in_buf(token, &hex_value) ) {
               result = bs256_insert(result, hex_value);
            }
            else {
-              if (debug)
-                 printf("(bs256_from_string) Invalid hex value: %s\n", token);
+              // DBGF(debug, "Invalid hex value: %s", token);
               char * s = g_strdup_printf("Invalid hex value: %s", token);
               g_ptr_array_add(errors, s);
               ok = false;
            }
        }
        assert(ndx == ntsal);
-
-
        ASSERT_IFF(ok, errors->len == 0);
 
        if (ok) {
@@ -1588,9 +1583,9 @@ Bit_Set_256 bs256_from_string(
 
     if (debug) {
        const char * s = bs256_to_string_t(result, /*prefix*/ "x", /*sepstr*/ ",");
-       printf("Returning bit set: %s\n", s);
+       DBG("Returning bit set: %s", s);
        if (*error_msgs_loc) {
-          printf("(bs256_from_string) Returning error messages:\n");
+          DBG("Returning error messages:");
           ntsa_show(*error_msgs_loc);
        }
     }
