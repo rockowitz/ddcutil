@@ -63,7 +63,7 @@ void reset_current_traced_function_stack() {
       int ct = g_queue_get_length(traced_function_stack);
       for (int ctr = 0; ctr<ct; ctr++) {
          char * funcname = g_queue_pop_tail(traced_function_stack);
-         DBGF(debug, PRItid, "Removed %s", TID(), funcname);
+         DBGF(debug, PRItid" Removed %s", TID(), funcname);
          free(funcname);
       }
       assert(g_queue_get_length(traced_function_stack) == 0);
@@ -230,11 +230,12 @@ int current_traced_function_stack_size() {
  *  as a GPtrArray of function names.
  *
  *  @param  most_recent_last  specifies order
- *  @return GPtrArray containing copies of the function names on the stack.
+ *  @return GPtrArray containing copies of the function names on the stack,
+ *          empty if the current thread has no traced function stack
  */
 GPtrArray * get_current_traced_function_stack_contents(bool most_recent_last) {
    GPtrArray* callstack = g_ptr_array_new_with_free_func(g_free);
-   int qsize = g_queue_get_length(traced_function_stack);
+   int qsize = (traced_function_stack) ? g_queue_get_length(traced_function_stack) : 0;
    // The queue head (peek_nth(0)) is the most recently pushed function.
    if (most_recent_last) {
       // emit oldest first, so the most recent function is last
@@ -461,7 +462,7 @@ void pop_traced_function(const char * funcname) {
             tfs_error_msg(PRItid" Function %s likely did not call push_traced_function() at start",
                       TID(), funcname);
             // show_backtrace(1);
-            backtrace_to_syslog(1,true);
+            backtrace_to_syslog(LOG_ERR, /* stack_adjust */ 1);
             traced_function_stack_invalid = true;
             if (traced_function_stack_errors_fatal)
                ASSERT_WITH_BACKTRACE(0);
@@ -561,17 +562,26 @@ void free_current_traced_function_stack() {
 /** Frees all traced function stacks.
  *
  *  Must be called without #all_traced_function_stacks_mutex locked.
+ *
+ *  @remark
+ *  Only the current thread's #traced_function_stack pointer can be reset.
+ *  The pointers of other threads are left dangling, so this function is for
+ *  use at program termination, when no other thread uses its traced function
+ *  stack.  To keep push_traced_function() and pop_traced_function() from
+ *  using a freed stack, #traced_function_stack_enabled is set false.
  */
 void free_all_traced_function_stacks() {
-   bool debug =  true;
+   bool debug = false;
    if (debug) {
       printf(PRItid"(%s) Starting.\n", TID(), __func__);
    }
 
+   traced_function_stack_enabled = false;
    g_mutex_lock(&all_traced_function_stacks_mutex);
    // g_queue_set_free_func(all_traced_function_stacks, g_free);
    if (all_traced_function_stacks) {
-      printf("Found %d traced function stack(s)\n", all_traced_function_stacks->len);
+      if (debug)
+         printf("Found %d traced function stack(s)\n", all_traced_function_stacks->len);
       for (int ndx = all_traced_function_stacks->len-1; ndx >= 0; ndx--) {
          All_Traced_Function_Stacks_Entry * entry = g_ptr_array_index(all_traced_function_stacks, ndx);
          // printf("entry=%p\n", entry);
@@ -583,9 +593,11 @@ void free_all_traced_function_stacks() {
       all_traced_function_stacks = NULL;
    }
    else {
-      printf(PRItid"(%s) traced_function_stacks not set\n", TID(), __func__);
+      if (debug)
+         printf(PRItid"(%s) traced_function_stacks not set\n", TID(), __func__);
    }
    g_mutex_unlock(&all_traced_function_stacks_mutex);
+   traced_function_stack = NULL;    // freed above, o.w. dangling on the current thread
 
    if (debug)
       printf(PRItid"(%s) Done.\n", TID(), __func__);
