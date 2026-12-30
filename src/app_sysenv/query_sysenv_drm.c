@@ -211,25 +211,31 @@ static void probe_open_device_using_libdrm(int fd, int depth) {
             ddev->businfo.pci->domain,
             ddev->businfo.pci->func);
 #endif
-      snprintf(busid2, sizeof(busid2), "%s:%04x:%02x:%02x.%d",
-            drm_bus_type_name(ddev->bustype),
-            ddev->businfo.pci->domain,
-            ddev->businfo.pci->bus,
-            ddev->businfo.pci->dev,
-            ddev->businfo.pci->func);
-      rpt_vstring(d2, "domain:bus:device.func: %04x:%02x:%02x.%d",
-            ddev->businfo.pci->domain,
-            ddev->businfo.pci->bus,
-            ddev->businfo.pci->dev,
-            ddev->businfo.pci->func);
-      rpt_vstring(d2, "vendor    vid:pid:      0x%04x:0x%04x",
-            ddev->deviceinfo.pci->vendor_id,
-            ddev->deviceinfo.pci->device_id);
-      rpt_vstring(d2, "subvendor vid:pid:      0x%04x:0x%04x",
-            ddev->deviceinfo.pci->subvendor_id,
-            ddev->deviceinfo.pci->subdevice_id);
-      rpt_vstring(d2, "revision id:            0x%04x",
-            ddev->deviceinfo.pci->revision_id);
+      // businfo and deviceinfo are unions, the pci members are valid only for PCI devices
+      if (ddev->bustype == DRM_BUS_PCI) {
+         snprintf(busid2, sizeof(busid2), "%s:%04x:%02x:%02x.%d",
+               drm_bus_type_name(ddev->bustype),
+               ddev->businfo.pci->domain,
+               ddev->businfo.pci->bus,
+               ddev->businfo.pci->dev,
+               ddev->businfo.pci->func);
+         rpt_vstring(d2, "domain:bus:device.func: %04x:%02x:%02x.%d",
+               ddev->businfo.pci->domain,
+               ddev->businfo.pci->bus,
+               ddev->businfo.pci->dev,
+               ddev->businfo.pci->func);
+         rpt_vstring(d2, "vendor    vid:pid:      0x%04x:0x%04x",
+               ddev->deviceinfo.pci->vendor_id,
+               ddev->deviceinfo.pci->device_id);
+         rpt_vstring(d2, "subvendor vid:pid:      0x%04x:0x%04x",
+               ddev->deviceinfo.pci->subvendor_id,
+               ddev->deviceinfo.pci->subdevice_id);
+         rpt_vstring(d2, "revision id:            0x%04x",
+               ddev->deviceinfo.pci->revision_id);
+      }
+      else {
+         rpt_vstring(d2, "Not a PCI device, bus and device ids not reported");
+      }
       drmFreeDevice(&ddev);
    }
 
