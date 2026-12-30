@@ -345,7 +345,7 @@ create_ddc_multi_part_read_request_packet(
            request_type == DDC_PACKET_TYPE_TABLE_READ_REQUEST );
 
    DDC_Packet * packet_ptr = NULL;
-   Byte ofs_hi_byte = (offset >> 16) & 0xff;
+   Byte ofs_hi_byte = (offset >> 8) & 0xff;
    Byte ofs_lo_byte = offset & 0xff;
 
    if (request_type == DDC_PACKET_TYPE_CAPABILITIES_REQUEST) {
@@ -444,7 +444,7 @@ create_ddc_multi_part_write_request_packet(
    assert (bytect + 4 <= 35);    // is this the right limit?, spec unclear
 
    DDC_Packet * packet_ptr = NULL;
-   Byte ofs_hi_byte = (offset >> 16) & 0xff;
+   Byte ofs_hi_byte = (offset >> 8) & 0xff;
    Byte ofs_lo_byte = offset & 0xff;
    Byte data_bytes[40] = { DDC_PACKET_TYPE_TABLE_WRITE_REQUEST,
                            request_subtype,    // VCP code
