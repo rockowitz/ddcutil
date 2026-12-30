@@ -153,6 +153,7 @@ ddca_get_table_vcp_value(
    ddc_excp = API_PRECOND_RVALUE_EREC(table_value_loc);
    if (ddc_excp)
       goto bye;
+   *table_value_loc = NULL;   // in case of error
 
    WITH_VALIDATED_DH3_EREC(ddca_dh, ddc_excp,
       {
@@ -182,7 +183,8 @@ bye:
    ddcrc = ERRINFO_STATUS(ddc_excp);
    API_EPILOG_EREC_BEFORE_RETURN(debug, true, ddc_excp,
          "ddca_dh=%p->%s, feature_code=0x%02x, *table_value_loc=%p",
-         ddca_dh, dh_repr(ddca_dh), feature_code, *table_value_loc);
+         ddca_dh, dh_repr(ddca_dh), feature_code,
+         (table_value_loc) ? *table_value_loc : NULL);
    return ddcrc;
 }
 
@@ -341,10 +343,13 @@ ddca_get_any_vcp_value_using_implicit_type(
    free_thread_error_detail();
    API_PROLOGX(debug, true, "feature_code = 0x%02x", feature_code);
    assert(valrec_loc);
+   *valrec_loc = NULL;   // in case of error
 
-   Error_Info * erec = NULL;
    DDCA_Vcp_Value_Type call_type = DDCA_NON_TABLE_VCP_VALUE;  // junk initializer to avoid compiler warning
-   erec = get_value_type(ddca_dh, feature_code, &call_type);
+   // get_value_type() uses the handle, so validate it first
+   Error_Info * erec = validate_ddca_display_handle_erec(ddca_dh, NULL);
+   if (!erec)
+      erec = get_value_type(ddca_dh, feature_code, &call_type);
    if (!erec) {
       erec = ddci_get_any_vcp_value_using_explicit_type(
                  ddca_dh,
@@ -543,10 +548,12 @@ ddci_format_any_vcp_value(
                  (mmid) ? mmk_repr(*mmid) : "NULL"
                  );
    assert(formatted_value_loc);
-   DDCA_Status ddcrc = 0;
-
    *formatted_value_loc = NULL;
    Display_Feature_Metadata * dfm = NULL;
+
+   DDCA_Status ddcrc = API_PRECOND_RVALUE(anyval);
+   if (ddcrc != 0)
+      goto bye;
 
    if (!mmid) {
       *formatted_value_loc = g_strdup("Programming error. mmid not specified");
@@ -664,14 +671,13 @@ ddci_format_non_table_vcp_value(
              vspec.major, vspec.minor,
              (mmid) ? mmk_repr(*mmid) : "NULL",
              formatted_value_loc);
-   DDCA_Status ddcrc = API_PRECOND_RVALUE(formatted_value_loc);
+   *formatted_value_loc = NULL;
+   DDCA_Status ddcrc = API_PRECOND_RVALUE(valrec);
    if (ddcrc != 0) {
       DBGTRC(debug, DDCA_TRC_API, "API_PRECOND_RVALUE() returned %d", ddcrc);
       // DBGTRC_RET_DDCRC(debug, DDCA_TRC_API, ddcrc, "");
       goto bye;
    }
-
-   *formatted_value_loc = NULL;
 
    // free_thread_error_detail();   // unnecessary, done by ddca_format_any_vcp_value();
    DDCA_Any_Vcp_Value anyval;
@@ -765,14 +771,18 @@ ddci_format_table_vcp_value(
    bool debug = false;
    DBGTRC_STARTING(debug, TRACE_GROUP, "");
    // API_PROLOG(debug, "");
-   DDCA_Any_Vcp_Value anyval;
-   anyval.opcode = feature_code;
-   anyval.value_type = DDCA_TABLE_VCP_VALUE;
-   anyval.val.t.bytect = table_value->bytect;
-   anyval.val.t.bytes  = table_value->bytes;   // n. copying pointer, not duplicating bytes
+   *formatted_value_loc = NULL;
+   DDCA_Status ddcrc = API_PRECOND_RVALUE(table_value);
+   if (ddcrc == 0) {
+      DDCA_Any_Vcp_Value anyval;
+      anyval.opcode = feature_code;
+      anyval.value_type = DDCA_TABLE_VCP_VALUE;
+      anyval.val.t.bytect = table_value->bytect;
+      anyval.val.t.bytes  = table_value->bytes;   // n. copying pointer, not duplicating bytes
 
-   DDCA_Status ddcrc = ddci_format_any_vcp_value(
-             feature_code, vspec, mmid, &anyval, formatted_value_loc);
+      ddcrc = ddci_format_any_vcp_value(
+                feature_code, vspec, mmid, &anyval, formatted_value_loc);
+   }
    // API_EPILOG_BEFORE_RETURN(debug, false, ddcrc, "");
    DBGTRC_RET_DDCRC(debug, TRACE_GROUP, ddcrc, "");
    return ddcrc;
@@ -825,9 +835,8 @@ ddci_set_single_vcp_value(
    DBGTRC_STARTING(debug, DDCA_TRC_API, "ddca_dh=%p, valrec=%p, verified_value_loc = %p",
                                ddca_dh, valrec, verified_value_loc);
    Error_Info* ddc_excp = NULL;
-   int psc;
    // free_thread_error_detail();
-   WITH_VALIDATED_DH3(ddca_dh, psc, {
+   WITH_VALIDATED_DH3_EREC(ddca_dh, ddc_excp, {
          ddc_excp = ddc_set_verified_vcp_value_with_retry(dh, valrec, verified_value_loc);
          // save_thread_error_detail(error_info_to_ddca_detail(ddc_excp));
       } );
@@ -1113,7 +1122,9 @@ ddca_set_table_vcp_value(
    bool debug = false;
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "feature_code=0x%02x", feature_code);
-   Error_Info * erec = ddci_set_table_vcp_value_verify(ddca_dh, feature_code, table_value, NULL);
+   Error_Info * erec = API_PRECOND_RVALUE_EREC(table_value);
+   if (!erec)
+      erec = ddci_set_table_vcp_value_verify(ddca_dh, feature_code, table_value, NULL);
    DDCA_Status ddcrc = ERRINFO_STATUS(erec);
    API_EPILOG_EREC_BEFORE_RETURN(debug, RESPECT_QUIESCE, erec, "");
    return ddcrc;
@@ -1178,7 +1189,9 @@ ddca_set_any_vcp_value(
    bool debug = false;
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "feature_code=0x%02x", feature_code);
-   Error_Info * erec = ddci_set_any_vcp_value_verify(ddca_dh, feature_code, new_value, NULL);
+   Error_Info * erec = API_PRECOND_RVALUE_EREC(new_value);
+   if (!erec)
+      erec = ddci_set_any_vcp_value_verify(ddca_dh, feature_code, new_value, NULL);
    DDCA_Status ddcrc = ERRINFO_STATUS(erec);
    API_EPILOG_EREC_BEFORE_RETURN(debug, RESPECT_QUIESCE, erec, "");
    return ddcrc;
@@ -1203,14 +1216,13 @@ ddca_get_profile_related_values(
       {
          psc = dumpvcp_as_string(dh, profile_values_string_loc);
          TRACED_ASSERT_IFF(psc==0, *profile_values_string_loc);
-         DBGTRC_RET_DDCRC(debug, TRACE_GROUP, psc,
-                                 "*profile_values_string_loc=%p -> %s",
-                                 *profile_values_string_loc,
-                                 *profile_values_string_loc);
       }
    );
 bye:
-   API_EPILOG_BEFORE_RETURN(debug, RESPECT_QUIESCE, psc, "");
+   API_EPILOG_BEFORE_RETURN(debug, RESPECT_QUIESCE, psc,
+         "*profile_values_string_loc=%p -> %s",
+         (psc == 0) ? *profile_values_string_loc : NULL,
+         (psc == 0) ? *profile_values_string_loc : NULL);
    return psc;
 }
 
@@ -1224,18 +1236,20 @@ ddca_set_profile_related_values(
    free_thread_error_detail();
    API_PROLOGX(debug, RESPECT_QUIESCE, "ddca_h=%p, profile_values_string = %s",
                      ddca_dh, profile_values_string);
-   DDCA_Status psc = 0;
-   WITH_VALIDATED_DH3(ddca_dh, psc,
-      {
-         Error_Info * ddc_excp = loadvcp_by_string(profile_values_string, dh);
-         psc = (ddc_excp) ? ddc_excp->status_code : 0;
-         if (ddc_excp) {
-            save_thread_error_detail(error_info_to_ddca_detail(ddc_excp));
-            errinfo_free(ddc_excp);
-         }
-         DBGTRC_RET_DDCRC(debug, DDCA_TRC_API, psc, "");
+   DDCA_Status psc = API_PRECOND_RVALUE(profile_values_string);
+   // A NULL display handle is valid: loadvcp_by_string() then opens the
+   // first display matching the identifiers in profile_values_string.
+   Display_Handle * dh = NULL;
+   if (psc == 0 && ddca_dh)
+      psc = validate_ddca_display_handle(ddca_dh, &dh);
+   if (psc == 0) {
+      Error_Info * ddc_excp = loadvcp_by_string(profile_values_string, dh);
+      psc = (ddc_excp) ? ddc_excp->status_code : 0;
+      if (ddc_excp) {
+         save_thread_error_detail(error_info_to_ddca_detail(ddc_excp));
+         errinfo_free(ddc_excp);
       }
-   );
+   }
    API_EPILOG_BEFORE_RETURN(debug, RESPECT_QUIESCE, psc, "");
    return psc;
 }
