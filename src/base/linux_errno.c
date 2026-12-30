@@ -17,6 +17,7 @@
 /** \endcond */
 
 #include "util/debug_util.h"
+#include "util/glib_util.h"
 #include "util/string_util.h"
 
 #include "base/linux_errno.h"
@@ -307,7 +308,7 @@ static Status_Code_Info errno_desc[] = {
 static const int errno_desc_ct = sizeof(errno_desc)/sizeof(Status_Code_Info);
 
 #define WORKBUF_SIZE 300
-static char workbuf[WORKBUF_SIZE];
+static GMutex errno_desc_mutex;   // guards lazy setting of errno_desc[].description
 
 
 /** Debugging function that displays the errno description table.
@@ -343,11 +344,21 @@ Status_Code_Info * find_errno_description(int errnum) {
           break;
        }
    }
-   if (result && !result->description) {
-      // char * desc = strerror(errnum);
-      // result->description  = malloc(strlen(desc)+1);
-      // strcpy(result->description, desc);
-      result->description = g_strdup(strerror(errnum));
+   if (result) {
+      // EDENTRY leaves description NULL, so it is set from strerror() on the
+      // first lookup of each errno.  The table is shared by all threads.
+      // Without the mutex, two threads looking up the same errno for the first
+      // time could both see NULL and both assign a g_strdup() copy, leaking one.
+      // Once set, description never changes, so the mutex then only guards
+      // the NULL test.
+      g_mutex_lock(&errno_desc_mutex);
+      if (!result->description) {
+         // char * desc = strerror(errnum);
+         // result->description  = malloc(strlen(desc)+1);
+         // strcpy(result->description, desc);
+         result->description = g_strdup(strerror(errnum));
+      }
+      g_mutex_unlock(&errno_desc_mutex);
    }
    if (debug)
       printf("(%s) Returning %p\n", __func__, (void*)result);
@@ -385,7 +396,8 @@ Status_Code_Info * create_dynamic_errno_info(int errnum) {
  *  \param  error_number  system errno value (positive)
  *  \return  string describing the error.
  *
- * The string returned is valid until the next call to this function.
+ * The string returned is valid until the next call to this function
+ * in the current thread.
  *
  * The errno value must be passed as a positive number.
  */
@@ -394,6 +406,8 @@ char * linux_errno_desc(int error_number) {
    if (debug)
       printf("(%s) error_number = %d\n", __func__, error_number);
    assert(error_number >= 0);
+   static GPrivate  workbuf_key = G_PRIVATE_INIT(g_free);
+   char * workbuf = get_thread_fixed_buffer(&workbuf_key, WORKBUF_SIZE);
    Status_Code_Info * pdesc = find_errno_description(error_number);
    if (pdesc) {
       snprintf(workbuf, WORKBUF_SIZE, "%s(%d): %s",
