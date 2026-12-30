@@ -345,7 +345,7 @@ verify_i2c_access() {
             if (rc != 0) {
                buses_without_devices = bs256_insert(buses_without_devices, busno);
                fprintf(stderr, "Device %s does not exist. Error = %s\n",
-                               fnbuf, linux_errno_desc(-ENOENT));
+                               fnbuf, linux_errno_desc(ENOENT));
              }
          }
          else {
@@ -753,9 +753,13 @@ execute_cmd_with_optional_display_handle(
          Error_Info * ddc_excp = ddc_save_current_settings(dh);
          if (ddc_excp)  {
             f0printf(fout(), "Save current settings failed. rc=%s\n", psc_desc(ddc_excp->status_code));
-            if (ddc_excp->status_code == DDCRC_RETRIES)
-               f0printf(fout(), "    Try errors: %s\n", errinfo_causes_string(ddc_excp) );
-            errinfo_report(ddc_excp, 0);   // ** ALTERNATIVE **/
+            if (ddc_excp->status_code == DDCRC_RETRIES) {
+               char * s = errinfo_causes_string(ddc_excp);
+               f0printf(fout(), "    Try errors: %s\n", s);
+               free(s);
+            }
+            else 
+               errinfo_report(ddc_excp, 0);   // ** ALTERNATIVE **/
             errinfo_free(ddc_excp);
             // ERRINFO_FREE_WITH_REPORT(ddc_excp, report_exceptions);
             main_rc = EXIT_FAILURE;
