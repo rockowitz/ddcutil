@@ -101,11 +101,13 @@ void one_bus_i2c_device(int busno, void * accumulator, int depth) {
           //       name
           //       subsystem (link)
 
-          RPT_ATTR_TEXT(    d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "dev");
-          RPT_ATTR_REALPATH(d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "device");
-          RPT_ATTR_TEXT(    d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "name");
-          RPT_ATTR_REALPATH(d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "subsystem");
-          free(i2c_dev_subdir);
+          if (i2c_dev_subdir) {
+             RPT_ATTR_TEXT(    d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "dev");
+             RPT_ATTR_REALPATH(d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "device");
+             RPT_ATTR_TEXT(    d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "name");
+             RPT_ATTR_REALPATH(d1, NULL, dir_devices_i2cN, "device/ddc/i2c-dev", i2c_dev_subdir, "subsystem");
+             free(i2c_dev_subdir);
+          }
        }
        //  /sys/bus/i2c/devices/i2c-N/device/drm_dp_auxNdump_sysfs_i2c
 
@@ -122,6 +124,7 @@ void one_bus_i2c_device(int busno, void * accumulator, int depth) {
           free(drm_dp_aux_subdir);
        }
     }
+    free(device_class);
 
 bye:
    free(dir_devices_i2cN);
@@ -133,9 +136,9 @@ void each_i2c_device_new(const char * dirname, const char * fn, void * accumulat
    rpt_nl();
    int busno = i2c_name_to_busno(fn);
    if (busno < 0)
-      rpt_vstring(1, "Unexpected I2C device name: %s", fn);
+      rpt_vstring(depth, "Unexpected I2C device name: %s", fn);
    else {
-      one_bus_i2c_device(busno, NULL, 1);
+      one_bus_i2c_device(busno, NULL, depth);
    }
 }
 
