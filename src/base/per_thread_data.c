@@ -632,7 +632,8 @@ void add_one_func_to_summary(gpointer key, gpointer cur_func_stats, gpointer dat
 void ptd_add_stats(Per_Thread_Data * ptd, void * data) {
    bool debug = false;
    DBGMSF(debug, "Starting. ptd=%p, data=%p", ptd, data);
-   g_hash_table_foreach(ptd->function_stats, add_one_func_to_summary, data);
+   if (ptd->function_stats)   // NULL if thread has not completed a profiled call
+      g_hash_table_foreach(ptd->function_stats, add_one_func_to_summary, data);
    DBGMSF(debug, "Done");
 }
 
