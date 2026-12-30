@@ -158,10 +158,12 @@ bool all_digits(char * val, int ct) {
 }
 
 
+// Both values must be non-negative, with nothing following the second value
 bool parse_dot_separated_arg(const char * val, int * piAdapterIndex, int * piDisplayIndex) {
-   int rc = sscanf(val, "%d.%d", piAdapterIndex, piDisplayIndex);
+   int endpos = 0;
+   int rc = sscanf(val, "%d.%d%n", piAdapterIndex, piDisplayIndex, &endpos);
    // DBGMSG("val=|%s| sscanf() returned %d  ", val, rc );
-   bool ok = (rc == 2);
+   bool ok = (rc == 2 && val[endpos] == '\0' && *piAdapterIndex >= 0 && *piDisplayIndex >= 0);
    return ok;
 }
 
@@ -181,10 +183,12 @@ bool parse_colon_separated_vid_pid(const char * val, uint16_t * pv1, uint16_t * 
    return ok;
 }
 
+// Both values must be non-negative, with nothing following the second value
 bool parse_colon_separated_arg(const char * val, int* pv1, int* pv2) {
-   int rc = sscanf(val, "%d:%d", pv1, pv2);
+   int endpos = 0;
+   int rc = sscanf(val, "%d:%d%n", pv1, pv2, &endpos);
    // DBGMSG("val=|%s| sscanf() returned %d  ", val, rc );
-   bool ok = (rc == 2);
+   bool ok = (rc == 2 && val[endpos] == '\0' && *pv1 >= 0 && *pv2 >= 0);
    return ok;
 }
 
@@ -547,7 +551,7 @@ char * tracing_comma_separated_option_help =
        "  The argument to --trace is a comma separated list of trace classes, surrounded by \n"
        "  quotation marks if necessary."
        "  e.g. --trace all, --trace \"I2C,ADL\"\n"
-       "  Valid trace classes are:  BASE, I2C, ADL, DDC, DDCIO, VCP, TOP, ENV, API, UDF, SLEEP, RETRY, ALL.\n"
+       "  Valid trace classes are:  BASE, I2C, DDC, DDCIO, VCP, TOP, ENV, API, UDF, USB, SLEEP, RETRY, CONN, ALL.\n"
        "  Trace class names are not case sensitive.\n"
        "  (Some trace classes are more useful than others.)\n"
   //   "\n"
@@ -557,7 +561,7 @@ char * tracing_multiple_call_option_help =
        "Trace by trace class:\n"
        "  The argument to --trace is a trace class.  Specify the --trace option multiple\n"
        "  times to activate multiple trace classes, e.g. \"--trace "I2C" --trace ddc\"\n"
-       "  Valid trace classes are:  BASE, I2C, ADL, DDC, DDCIO, VCP, TOP, ENV, API, UDF, SLEEP, RETRY, ALL.\n"
+       "  Valid trace classes are:  BASE, I2C, DDC, DDCIO, VCP, TOP, ENV, API, UDF, USB, SLEEP, RETRY, CONN, ALL.\n"
        "  Trace class names are not case sensitive.\n"
        "  (Some trace classes are more useful than others.)\n"
   //   "\n"
@@ -572,7 +576,7 @@ char * trcfunc_multiple_call_option_help =
 char * trcfile_multiple_call_option_help =
        "Trace by file name:\n"
        "  The argument to --trcfile is a simple file name.  Specify the --trcfile option multiple\n"
-       "  times to trace multiple functions, e.g. \"--trcfile ddc_edid.c --trcfile ddc_output.c\"\n"
+       "  times to trace multiple files, e.g. \"--trcfile ddc_edid.c --trcfile ddc_output.c\"\n"
       ;
 
 char * bus_drm_connector_multiple_call_option_help =
@@ -588,8 +592,8 @@ char * stats_multiple_call_option_help =
        "Stats:\n"
        "  The argument to --stats is a statistics class.  Specify the --stats option multiple\n"
        "  times to activate multiple statistics classes, e.g. \"--stats calls --stats errors\"\n"
-       "  Valid statistics classes are:  TRY, TRIES, ERRS, ERRORS, CALLS, ELAPSED, ALL.\n"
-       "  Statistics class names are not case sensitive and can abbreviated to 3 characters.\n"
+       "  Valid statistics classes are:  TRY, TRIES, ERRS, ERRORS, CALLS, ELAPSED, TIME, API, ALL.\n"
+       "  Statistics class names are not case sensitive and can be abbreviated to 3 characters.\n"
        "  If no argument is specified, or ALL is specified, then all statistics classes are\n"
        "  output.\n"
       ;
