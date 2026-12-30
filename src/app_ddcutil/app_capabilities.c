@@ -161,7 +161,6 @@ app_test_capabilities_string(char * caps_string) {
    if (!caps_string) {
       ddcrc = DDCRC_ARG;
       f0printf(stdout, "No capabilities string specified\n");
-      DBGTRC_RET_DDCRC(debug, TRACE_GROUP, ddcrc, "No capabilities string specified");
       goto bye;
    }
 
