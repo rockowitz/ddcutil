@@ -412,7 +412,7 @@ bool dbgtrc_returning_string(
 #ifdef ENABLE_FAILSIM
 #define DBGTRC_RET_DDCRC(debug_flag, trace_group, rc, format, ...) \
    do { \
-      if (failsim_enabled && rc != 0) { \
+      if (failsim_enabled && rc == 0) { \
          int injected = fsim_int_injector(rc, __FILE__, __func__); \
          if (injected) { \
             rc = injected; \

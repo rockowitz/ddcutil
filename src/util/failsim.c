@@ -579,13 +579,26 @@ bool fsim_bool_injector(bool status, const char * fn, const char * funcname) {
 #endif
 
 
+/** Checks whether a failure is to be simulated for a function that
+ *  returns a status code.
+ *
+ *  @param  status    status code the function is about to return
+ *  @param  fn        name of the file containing the function
+ *  @param  funcname  function name
+ *  @return status code to inject, 0 if none
+ *
+ *  @remark
+ *  A failure is injected only in place of success, i.e. when **status** is 0,
+ *  as fsim_errinfo_injector() does for a NULL #Error_Info.  An existing
+ *  error is never replaced.
+ */
 int   fsim_int_injector(int status, const char * fn, const char * funcname) {
    bool debug = false;
    DBGF(debug, "Starting. failsim_enabled = %s. status = %d, fn=%s, funcname=%s",
                sbool(failsim_enabled), status, fn, funcname);
 
    int result = 0;
-   if (status && failsim_enabled) {
+   if (status == 0 && failsim_enabled) {
       Failsim_Result fsr = fsim_check_failure(fn, funcname);
       if (fsr.force_failure)
          result = fsr.failure_value;

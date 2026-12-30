@@ -141,12 +141,22 @@ static void test_injectors(void) {
    char intf[] = "intf";
    fsim_add_error(intf, FSIM_CALL_OCC_SINGLE, 1, -99);
    mute();
-   int r = fsim_int_injector(1, "f.c", "intf");    // call 1: forced
+   int r = fsim_int_injector(0, "f.c", "intf");    // call 1: forced
    unmute();
    CK_INT(r, -99);
    // call 2 is not forced; the injector returns 0 when no failure is injected
-   int r2 = fsim_int_injector(1, "f.c", "intf");
+   int r2 = fsim_int_injector(0, "f.c", "intf");
    CK_INT(r2, 0);
+   fsim_clear_error_table();
+
+   // an existing error is never replaced, and the call is not counted
+   fsim_add_error(intf, FSIM_CALL_OCC_SINGLE, 1, -99);
+   int r3 = fsim_int_injector(-5, "f.c", "intf");
+   CK_INT(r3, 0);
+   mute();
+   int r4 = fsim_int_injector(0, "f.c", "intf");   // call 1, since r3 was not counted: forced
+   unmute();
+   CK_INT(r4, -99);
    fsim_clear_error_table();
 
    char errf[] = "errf";
