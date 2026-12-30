@@ -281,6 +281,7 @@ void one_pci_device(
       return;
    }
    unsigned class_id = h2uint(device_class);
+   free(device_class);
    // DBGMSF(debug, "class_id: 0x%08x", class_id);
    //   if (str_starts_with(device_class, "0x03")) {
    if (class_id >> 16 != 0x03 &&     // Display controller
@@ -289,7 +290,6 @@ void one_pci_device(
        DBGTRC_DONE(debug, DDCA_TRC_NONE, "class not display or docking station");
        return;
    }
-   free(device_class);
 
    char rpath[PATH_MAX];
    // without assignment, get warning that return value of realpath() is not used
