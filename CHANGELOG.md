@@ -298,6 +298,10 @@ minor bug fixes for specific situations.
   ***--syslog LEVEL***), errors in the configuration file or command line
   were written to the system log using the default level, e.g. they were
   logged even if ***--syslog=NEVER*** was specified.
+- Command **loadvcp** exited with status 0 when the file did not exist or
+  contained invalid data.
+- When running as root, an I2C bus in /sys/bus/i2c without a /dev/i2c-N device
+  caused an assertion failure instead of an error message.
 
 ### Shared Library
 
