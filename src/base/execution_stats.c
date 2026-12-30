@@ -408,6 +408,7 @@ void report_specific_status_counts(Status_Code_Counts * pcounts, int depth) {
    // g_hash_table_get_keys_as_array() new in v 2.40, which is not later than the version
    // in all but the most recent distros, .e.g SUSE 13.2 is v 2.18
    // gpointer * keysp = g_hash_table_get_keys_as_array(pcounts->error_counts_hash, &keyct);
+   g_mutex_lock(&status_code_counts_mutex);   // other threads may be logging status codes
    GList * glist = g_hash_table_get_keys(pcounts->error_counts_hash);
    // copies the pointers in the linked list to the array, does not duplicate
    gpointer * keysp = g_list_to_g_array(glist, &keyct);
@@ -450,6 +451,7 @@ void report_specific_status_counts(Status_Code_Counts * pcounts, int depth) {
    }
    rpt_vstring(depth, "Total errors: %d", pcounts->total_status_counts);
    assert(summed_ct == pcounts->total_status_counts);
+   g_mutex_unlock(&status_code_counts_mutex);
    g_free(keysp);
    DBGMSF(debug, "Done");
 }
@@ -460,11 +462,11 @@ void report_specific_status_counts(Status_Code_Counts * pcounts, int depth) {
  *  @param depth logical_indentation_depth
  */
 void report_all_status_counts(int depth) {
-   report_specific_status_counts(primary_error_code_counts, 0);
+   report_specific_status_counts(primary_error_code_counts, depth);
    // show_specific_status_counts(secondary_status_code_counts);    // not used
 
    rpt_nl();
-   report_specific_status_counts(retryable_error_code_counts, 0);
+   report_specific_status_counts(retryable_error_code_counts, depth);
    rpt_nl();
 }
 
@@ -477,6 +479,7 @@ int get_true_io_error_count(Status_Code_Counts * pcounts) {
      // g_hash_table_get_keys_as_array() new in v 2.40, which is not later than the version
      // in all but the most recent distros, .e.g SUSE 13.2 is v 2.18
      // gpointer * keysp = g_hash_table_get_keys_as_array(pcounts->error_counts_hash, &keyct);
+     g_mutex_lock(&status_code_counts_mutex);   // other threads may be logging status codes
      GList * glist = g_hash_table_get_keys(pcounts->error_counts_hash);
      gpointer * keysp = g_list_to_g_array(glist, &keyct);
      g_list_free(glist);
@@ -493,6 +496,7 @@ int get_true_io_error_count(Status_Code_Counts * pcounts) {
      }
      // DBGMSG("Total errors: %d", total_counts);
      assert(summed_ct == pcounts->total_status_counts);
+     g_mutex_unlock(&status_code_counts_mutex);
      g_free(keysp);
      return summed_ct;
 }
@@ -550,6 +554,7 @@ void reset_sleep_event_counts() {
    for (int ndx = 0; ndx < SLEEP_EVENT_ID_CT; ndx++) {
       sleep_event_cts_by_id[ndx] = 0;
    }
+   total_sleep_event_ct = 0;
 
    DBGMSF(debug, "Done");
 }
