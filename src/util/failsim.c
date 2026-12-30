@@ -475,8 +475,8 @@ bool fsim_load_control_file(char * fn) {
 
    DBGF(debug, "Starting. fn=%s", fn);
 
-   GPtrArray * lines = g_ptr_array_new();
-   GPtrArray*  errmsgs = g_ptr_array_new();
+   GPtrArray * lines = g_ptr_array_new_with_free_func(g_free);
+   GPtrArray*  errmsgs = g_ptr_array_new_with_free_func(g_free);
    int linect = file_getlines(fn,  lines, debug);
    DBGF(debug, "Read %d lines", linect);
    bool result = false;

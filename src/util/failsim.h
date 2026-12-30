@@ -3,7 +3,7 @@
  * Functions that provide a simple failure simulation framework.
  */
 
-// Copyright (C) 2017-2020 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2017-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #ifndef FAILSIM_H_
@@ -101,7 +101,9 @@ Failsim_Result fsim_check_failure(const char * fn, const char * funcname);
 #endif
 #endif
 
+#ifdef OUT
 bool        fsim_bool_injector(bool status, const char * fn, const char * func);
+#endif
 int         fsim_int_injector(int status, const char * fn, const char * func);
 Error_Info* fsim_errinfo_injector(Error_Info* status, const char * fn, const char * func);
 
