@@ -15,7 +15,7 @@
 #include "base/displays.h"
 #include "ddc/ddc_displays.h"    // for Dref_Validation_Options
 
-DDCA_Status      ddci_validate_ddca_display_ref2(
+DDCA_Status  ddci_validate_ddca_display_ref2(
       DDCA_Display_Ref        ddca_dref,
       Dref_Validation_Options validation_options,
       Display_Ref**           dref_loc);
@@ -28,7 +28,7 @@ Error_Info * validate_ddca_display_handle_erec(DDCA_Display_Handle ddca_dh, Disp
       assert(library_initialized); \
       _ddcrc = 0; \
       free_thread_error_detail(); \
-      Display_Ref * dref0 = dref_from_published_ddca_dref(ddca_dref); \
+      Display_Ref * dref0 = dref_from_published_ddca_dref(_ddca_dref); \
       Display_Ref * dref = NULL; \
       if (dref0) \
          _ddcrc = dref_lock(dref0); \
