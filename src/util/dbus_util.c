@@ -427,9 +427,19 @@ bool ldbus_start_sleep_watch_thread() {
    // signal(SIGINT, sigint_handler);
 
    bool ok = true;
-   dbus_error_init(&err);
+   DBusConnection * conn = NULL;
 
-   DBusConnection *conn= dbus_bus_get(DBUS_BUS_SYSTEM, &err);
+   // Already running, e.g. library initialization is being retried after a
+   // failure that followed the start.  A second start would add the match
+   // rule and filter again on the shared connection, so each signal would be
+   // handled twice, and the first thread would never be joined.
+   if (sleep_watch_thread) {
+      DBGF(debug, "Sleep watch thread already started");
+      goto bye;
+   }
+
+   dbus_error_init(&err);
+   conn = dbus_bus_get(DBUS_BUS_SYSTEM, &err);
    if (dbus_error_is_set(&err)) {
       DBUS_ERROR_EMIT(err);
       dbus_error_free(&err);
