@@ -452,12 +452,20 @@ void
 dsa2_reset_results_table(int busno, DDCA_Sleep_Multiplier sleep_multiplier)
 {
    // bool debug = false;
+   Results_Table * fresh = new_results_table(busno);
    Results_Table * rtable = results_tables[busno];
    if (rtable) {
-      free_results_table(rtable);
+      // Reset the existing table in place rather than replace it, since the
+      // Per_Display_Data for the bus (pdd->dsa2_data) points to it.
+      Circular_Invocation_Result_Buffer * old_values = rtable->recent_values;
+      *rtable = *fresh;
+      fresh->recent_values = old_values;
+      free_results_table(fresh);
    }
-   rtable = new_results_table(busno);
-   results_tables[busno] = rtable;
+   else {
+      rtable = fresh;
+      results_tables[busno] = rtable;
+   }
 
    int initial_step = (sleep_multiplier >= 0)
                          ? dsa2_multiplier_to_step(sleep_multiplier)
