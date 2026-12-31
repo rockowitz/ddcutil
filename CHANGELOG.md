@@ -392,6 +392,14 @@ minor bug fixes for specific situations.
 - For a busy display using a DRM video driver, command **detect** did not
   report that the I2C device is busy, the likely conflicting driver, or that
   option ***--force-slave-address*** might help.
+- For a monitor implementing MCCS 2.2, values of feature xB6 (display
+  technology type) were interpreted using the MCCS 2.0 table: 0x08 was shown
+  as "MEM" rather than "Dynamic MEM", and 0x09 "Static MEM" as invalid.
+- If neither HOME nor XDG_CACHE_HOME was set, every capabilities string read
+  wrote two error messages about the capabilities cache file name to the
+  terminal.  The condition is now only written to the system log.
+- Possible use of freed memory when the capabilities of two displays of the
+  same model were read concurrently in different threads.
 
 ### Shared Library
 
