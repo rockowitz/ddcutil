@@ -9,6 +9,7 @@
 #include "config.h"
 
 /** \cond */
+#include <errno.h>
 #include <glib-2.0/glib.h>
 #include <grp.h>
 #include <inttypes.h>
@@ -86,12 +87,27 @@ bool is_valid_thread_or_process(pid_t id) {
  *  @param uid  user id
  *  @return name of user, or "unknown" if unrecognized
  *
- *  The returned string should not be freed.
+ *  The returned string should not be freed.  It is an interned string,
+ *  valid for the life of the process, so the results of multiple calls,
+ *  e.g. for uid and euid, can be used together.  Thread safe.
  */
 char * uid_name(int uid) {
-   struct passwd * pw = getpwuid(uid);
-   char*  uid_name = pw ? pw->pw_name : "unknown";
-   return uid_name;
+   char * result = "unknown";
+   struct passwd   pwd;
+   struct passwd * pw = NULL;
+   long   bufsz = sysconf(_SC_GETPW_R_SIZE_MAX);
+   if (bufsz <= 0)
+      bufsz = 1024;
+   char * buf = g_malloc(bufsz);
+   int rc;
+   while ( (rc = getpwuid_r(uid, &pwd, buf, bufsz, &pw)) == ERANGE) {
+      bufsz *= 2;
+      buf = g_realloc(buf, bufsz);
+   }
+   if (rc == 0 && pw)
+      result = (char *) g_intern_string(pw->pw_name);
+   g_free(buf);
+   return result;
 }
 
 
@@ -122,16 +138,74 @@ bool group_i2c_exists() {
 }
 
 
-/** Reports whether group i2c exists and whether the current user is a
- *  member of the group.
+/** Checks whether a user is configured as a member of a group, either as
+ *  a member listed in the group database or by having the group as primary
+ *  group.  The group database lists only members for whom the group is
+ *  a supplementary group.
+ *
+ *  @param uname  user name
+ *  @param uid    user id
+ *  @param grp    group database entry
+ *  @return true if the user is a member of the group
+ */
+static bool user_configured_in_group(const char * uname, int uid, struct group * grp) {
+   bool result = false;
+   for (int ndx = 0; grp->gr_mem[ndx] && !result; ndx++) {
+      char * curname = grp->gr_mem[ndx];
+      rtrim_in_place(curname);
+      if (streq(curname, uname))
+         result = true;
+   }
+   if (!result) {
+      struct passwd * pw = getpwuid(uid);
+      if (pw && pw->pw_gid == grp->gr_gid)
+         result = true;
+   }
+   return result;
+}
+
+
+/** Checks whether the current process has a group, as its real or
+ *  effective group id or as a supplementary group.
+ *
+ *  Unlike the group database, this reflects only the group memberships
+ *  in effect when the login session started.
+ *
+ *  @param gid  group id
+ *  @return true if the process has the group
+ */
+static bool process_has_group(gid_t gid) {
+   bool result = (getgid() == gid || getegid() == gid);
+   if (!result) {
+      int ct = getgroups(0, NULL);
+      if (ct > 0) {
+         gid_t * groups = g_new(gid_t, ct);
+         ct = getgroups(ct, groups);
+         for (int ndx = 0; ndx < ct && !result; ndx++) {
+            if (groups[ndx] == gid)
+               result = true;
+         }
+         g_free(groups);
+      }
+   }
+   return result;
+}
+
+
+/** Reports whether group i2c exists, whether the current user is a
+ *  member of the group, and whether the current process has the group.
+ *
+ *  Membership is taken from the group and password databases, and includes
+ *  having i2c as primary group.  A user added to group i2c does not have the
+ *  group until starting a new login session, so the result is whether the
+ *  current process has the group, which is what determines access.
  *
  *  @param collector  GPtrArray to which report lines are appended
- *  @return true if current user is in group i2c
+ *  @return true if group i2c exists and the current process has it
  */
 bool check_group_i2c_collect(GPtrArray* collector) {
    bool debug = false;
    bool result = false;
-   bool grp_i2c_exists = false;
    bool cur_user_in_group_i2c = false;
    bool cur_euser_in_group_i2c = false;
 
@@ -145,19 +219,10 @@ bool check_group_i2c_collect(GPtrArray* collector) {
    struct group * pgi2c = getgrnam("i2c");
    if (pgi2c) {
       g_ptr_array_add(collector, strdup("Group i2c exists"));
-      grp_i2c_exists = true;
-      int ndx = 0;
-      char * curname;
-      while ( (curname = pgi2c->gr_mem[ndx]) ) {
-         rtrim_in_place(curname);
-         if (streq(curname, cur_uname)) {
-            cur_user_in_group_i2c = true;
-         }
-         if (euid != uid && streq(curname, cur_euname)) {
-            cur_euser_in_group_i2c = true;
-         }
-         ndx++;
-      }
+      cur_user_in_group_i2c = user_configured_in_group(cur_uname, uid, pgi2c);
+      if (euid != uid)
+         cur_euser_in_group_i2c = user_configured_in_group(cur_euname, euid, pgi2c);
+      result = process_has_group(pgi2c->gr_gid);
       bool in_group_i2c = false;
       if (cur_user_in_group_i2c) {
          in_group_i2c = true;
@@ -182,16 +247,28 @@ bool check_group_i2c_collect(GPtrArray* collector) {
             }
          }
       }
+      if (in_group_i2c && !result) {
+         g_ptr_array_add(collector, strdup(
+               "WARNING: The current process does not have group i2c. "
+               "Log out and back in for the group membership to take effect."));
+      }
+      else if (!in_group_i2c && result) {
+         g_ptr_array_add(collector, strdup("The current process has group i2c"));
+      }
    }
    else {
       g_ptr_array_add(collector, strdup("Group i2c does not exist"));
    }
-   result = grp_i2c_exists && cur_user_in_group_i2c;
    DBGF(debug, "Returning: %s", sbool(result));
    return result;
 }
 
 
+/** Checks whether the current process has group i2c.
+ *  See check_group_i2c_collect().
+ *
+ *  @return true if group i2c exists and the current process has it
+ */
 bool cur_user_in_group_i2c() {
    bool debug  = false;
    GPtrArray * collector = g_ptr_array_new_with_free_func(g_free);

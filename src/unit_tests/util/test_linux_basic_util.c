@@ -2,8 +2,9 @@
  *
  *  Standalone unit tests for src/util/linux_basic_util.c: the thread/process id
  *  accessors and validity check, uid/gid name lookups, the file owner/group id
- *  accessor, and the group RW permission check.  The group-i2c helpers depend
- *  on the host's group configuration and are not exercised.
+ *  accessor, the group RW permission check, and whether the group-i2c check
+ *  agrees with the groups of the current process.  The report text depends on
+ *  the host's group configuration and is not checked.
  *
  *  Prints one line per failing check and a summary; exit status is 0 if all
  *  checks pass, 1 otherwise.
@@ -17,6 +18,8 @@
 
 #include <fcntl.h>
 #include <glib-2.0/glib.h>
+#include <grp.h>
+#include <pwd.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,6 +92,32 @@ int main(int argc, char ** argv) {
    CK_STR(uid_name(0), "root");
    CK_STR(gid_name(0), "root");
    CK_STR(uid_name(999999998), "unknown");   // no such user
+
+   // results of separate uid_name() calls remain valid together
+   char * name_root = uid_name(0);
+   char * name_cur  = uid_name(getuid());
+   CK_STR(name_root, "root");
+   struct passwd * pw_cur = getpwuid(getuid());
+   if (pw_cur)
+      CK_STR(name_cur, pw_cur->pw_name);
+
+   // check_group_i2c_collect() reports whether this process has group i2c
+   bool expect_i2c = false;
+   struct group * gr_i2c = getgrnam("i2c");
+   if (gr_i2c) {
+      gid_t i2c_gid = gr_i2c->gr_gid;
+      expect_i2c = (getgid() == i2c_gid || getegid() == i2c_gid);
+      gid_t groups[1024];
+      int gct = getgroups(1024, groups);
+      for (int ndx = 0; ndx < gct; ndx++)
+         if (groups[ndx] == i2c_gid)
+            expect_i2c = true;
+   }
+   GPtrArray * lines = g_ptr_array_new_with_free_func(g_free);
+   CK(check_group_i2c_collect(lines) == expect_i2c);
+   CK(lines->len >= 2);
+   CK(cur_user_in_group_i2c() == expect_i2c);
+   g_ptr_array_free(lines, true);
 
    // file owner/group ids match the current user for a file we create
    char path[] = "/tmp/test_lbu_XXXXXX";
