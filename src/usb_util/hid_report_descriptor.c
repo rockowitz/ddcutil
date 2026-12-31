@@ -632,6 +632,8 @@ Parsed_Hid_Descriptor * parse_hid_report_desc_from_item_list(Hid_Report_Descript
    parsed_descriptor->root_collection = calloc(1,sizeof(Parsed_Hid_Collection));
    parsed_descriptor->root_collection->is_root_collection = true;
    parsed_descriptor->valid_descriptor = true;   // set false if invalid, should never occur
+   // main items outside any collection belong to the root collection
+   cur_collection = parsed_descriptor->root_collection;
 
 #define COLLECTION_STACK_SIZE 10
    Parsed_Hid_Collection * collection_stack[COLLECTION_STACK_SIZE];
@@ -825,8 +827,10 @@ Parsed_Hid_Descriptor * parse_hid_report_desc_from_item_list(Hid_Report_Descript
                printf("(%s) End Collection item without corresponding Collection\n", __func__);
                // Need to do anything more to recover?
             }
-            else
+            else {
                collection_stack_cur--;
+               cur_collection = collection_stack[collection_stack_cur];  // back to enclosing collection
+            }
             break;
          default:
             break;
