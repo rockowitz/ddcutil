@@ -1,6 +1,6 @@
 /** @file i2c_services.c  */
 
-// Copyright (C) 2022-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2022-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "base/i2c_bus_base.h"
