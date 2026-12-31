@@ -422,6 +422,23 @@ minor bug fixes for specific situations.
   - if the EDID was obtained from the monitor's I<sup>2</sup>C bus, the same
     EDID was later freed twice.
   - memory leak when reading the model and serial number report.
+- USB connected monitors with a product id of 0x8000 or greater on the
+  built-in list of HID monitors, i.e. the Texas Instruments USB to
+  I<sup>2</sup>C Solution (0451:ca01) and the Samsung Syncmaster HID Monitor
+  Control (0419:8002), were not recognized by that list.
+- Command **environment --verbose** (**usbenvironment --verbose**), USB HID
+  device reports:
+  - crashed with "buffer overflow detected" if a report descriptor contained
+    a Unit item whose name is longer than 79 characters.
+  - negative values in a report descriptor, e.g. a Logical Minimum of -1, were
+    shown incorrectly, e.g. as -255.
+  - in the parsed report descriptor, items following a nested collection were
+    shown in that collection instead of the enclosing one, and items
+    following a Push lost the current usage page, report size, etc.
+  - a USB request that failed was reported as having read data, and the stale
+    buffer contents shown.
+  - possible crash if a USB device's configuration descriptor could not be
+    read.
 
 ### Shared Library
 
