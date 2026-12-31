@@ -132,7 +132,7 @@ ddc_get_capabilities_string(
       }
       else {
          // n. persistent_capabilities_enabled handled in get_persistent_capabilities()
-         dh->dref->capabilities_string = g_strdup(get_persistent_capabilities(dh->dref->mmid));
+         dh->dref->capabilities_string = get_persistent_capabilities(dh->dref->mmid);   // returns a copy
          DBGTRC_NOPREFIX(debug, TRACE_GROUP, "get_persistent_capabilities() returned |%s|",
                                     dh->dref->capabilities_string);
          if (dh->dref->capabilities_string && get_output_level() >= DDCA_OL_VERBOSE) {

@@ -325,8 +325,9 @@ static void ensure_capabilities_hash_loaded(void) {
 
 /** Look up the capabilities string for a monitor model.
  *
- *  The returned value is owned by the persistent capabilities
- *  hash table and should not be freed.
+ *  The returned value is a copy, made while the hash table is locked,
+ *  so that a concurrent set_persistent_capabilites() cannot free it.
+ *  It is the caller's responsibility to free it.
  *
  *  \param mmk monitor model key
  *  \return capabilities string, NULL if not found or capabilities
@@ -357,7 +358,7 @@ char * get_persistent_capabilities(Monitor_Model_Key* mmk)
             dbgrpt_capabilities_hash0(2, NULL);
             DBGMSG("Looking for key: mms -> |%s|", mms);
          }
-         result = g_hash_table_lookup (capabilities_hash, mms);
+         result = g_strdup(g_hash_table_lookup(capabilities_hash, mms));
          free(mms);
          g_mutex_unlock(&persistent_capabilities_mutex);
       }

@@ -99,6 +99,7 @@ static void test_set_and_get_persistent_capabilities(void) {
 
    char * got = get_persistent_capabilities(&mmk);
    CK_STR(got, caps);
+   free(got);
 
    // the cache file must actually have been written to disk
    char * fn = capabilities_cache_file_name();
@@ -107,7 +108,9 @@ static void test_set_and_get_persistent_capabilities(void) {
 
    // a different model must not match
    Monitor_Model_Key other = mmk_value("ACM", "OtherModel", 0x5678);
-   CK(get_persistent_capabilities(&other) == NULL);
+   char * got_other = get_persistent_capabilities(&other);
+   CK(got_other == NULL);
+   free(got_other);
 }
 
 
