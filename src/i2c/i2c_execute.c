@@ -322,6 +322,10 @@ i2c_fileio_reader(
             else
                rc = DDCRC_DDC_DATA;
          }
+         else {    // read() failed, errno is set
+            rc = -errno;
+            DBGMSF(debug, "read() returned -1, errno=%s", linux_errno_desc(-rc));
+         }
       }
    }
    else {
@@ -374,11 +378,10 @@ i2c_fileio_reader(
          else
             rc = DDCRC_DDC_DATA;    // was DDCRC_BAD_BYTECT
       }
-   }
-   if (rc < 0) {
-      int errsv = errno;
-      DBGMSF(debug, "read() returned %d, errno=%s", rc, linux_errno_desc(errsv));
-      rc = -errsv;
+      else {    // read() failed, errno is set
+         rc = -errno;
+         DBGMSF(debug, "read() returned -1, errno=%s", linux_errno_desc(-rc));
+      }
    }
 
 bye:
