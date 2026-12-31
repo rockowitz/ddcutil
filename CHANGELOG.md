@@ -316,6 +316,16 @@ minor bug fixes for specific situations.
     searched for in the current directory instead of in /etc.
   - The log summary never showed journalctl output as found, and showed dmesg
     as found when only journalctl output was.
+  - For a log file larger than 1 MB, every relevant line of the last 50000 was
+    shown after the message "Limiting output to last N relevant lines".
+  - Whether a kernel module is built into the kernel was decided by a substring
+    match on modules.builtin, so e.g. module ac was reported as not built in
+    because hmac and ghes_edac also contain "ac".
+  - Output of a command run by **environment** was discarded if its first line
+    ended with "not found", e.g. "i2c-dev: module not found".
+  - Assertion failure if neither HOME nor XDG_CACHE_HOME was set.
+  - When reporting USB device information, a udev device was released that was
+    still owned by its child device, and the child device was leaked.
 - A FEATURE_CODE greater than FF in a user defined feature file was not reported
   as an error; only its low order byte was used.
 - With option ***--lazy-sleep*** and dynamic sleep disabled, a sleep longer than
@@ -332,6 +342,45 @@ minor bug fixes for specific situations.
   greater than 32767, and of ***--poll-watch-loop-millisec*** and
   ***--xevent-watch-loop-millisec*** greater than 65535, were truncated instead
   of being rejected.
+- Command **setvcp** aborted with an assertion failure if a new value was an
+  empty string, e.g. **ddcutil setvcp 10 ""**.  It is now reported as an
+  invalid value.
+- Configuration file:
+  - A key and value separated by "=" were rejected as an invalid key name if
+    the value contained ":", e.g. "options = --ignore-usb-vid-pid 0451:ca01".
+  - Text from a "#" to the end of the line was always discarded as a comment,
+    even within a value, e.g. a quoted model name.  As in the shell, a "#" now
+    begins a comment only at the start of a line or after white space, and not
+    within quotes.
+  - The options string was expanded as by the shell.  A character such as ";"
+    or "|" caused all options to be silently ignored, and wildcards were
+    matched against files in the current directory.  Options are now split
+    into words honoring quotes and backslashes, without expansion.  A string
+    that cannot be split, e.g. one with an unmatched quote, is reported as an
+    error.
+- Option ***--sleep-multiplier*** accepted "nan" and "inf".
+- A hex feature code with a sign or leading blank, e.g. "x-1", was accepted,
+  e.g. as feature xFF.
+- Command **detect --verbose** decoded EDID byte x18 bits 4-3 of an EDID 1.3
+  digital display using the EDID 1.4 meaning, e.g. "Digital display type: RGB
+  4:4:4 + YCrCb 4:4:4" instead of "Display type: RGB color".
+- A message "Error opening ..." was written to the terminal when a sysfs EDID
+  attribute that is checked only if present did not exist, e.g. when checking
+  for phantom displays.
+- Report lines redirected to the system log lost their indentation.
+- In some reports, integer values longer than 8 characters were truncated.
+- Commands that look up PCI or USB device names, e.g. **environment** and
+  **usbenvironment**, used about 225 MB more memory than needed for the
+  device name tables.
+- When opening a /dev/i2c device failed, the diagnostic messages written to the
+  system log:
+  - showed the same name for the real and effective user ids, and for the real
+    and effective group ids, when they differed.
+  - determined ACL permissions from only the first named user or group entry,
+    and ignored the ACL mask.
+  - reported a user whose primary group is i2c as not a member of group i2c.
+  - reported a user just added to group i2c as having the group before it
+    takes effect at the next login.  This case is now reported as a warning.
 
 ### Shared Library
 
@@ -447,6 +496,16 @@ The released library file is libddcutil.so.5.6.3.
 - When **ddca_init2()** was called with option DDCA_INIT_OPTIONS_DISABLE_CONFIG_FILE
   and no libopts string, the pause after resume from sleep was 0 instead of the
   default.
+- **ddca_elapsed_nanosec()** and the timestamp_nanos field of
+  DDCA_Display_Status_Event used the real time clock, so they jumped when the
+  system time was changed, and a backward change yielded a huge value.  They
+  now use the boot time clock, which also counts time in suspend.
+- A libopts string passed to **ddca_init2()** that could not be split into
+  words, e.g. one with an unmatched quote, was ignored with a message on the
+  terminal.  **ddca_init2()** now returns DDCRC_CONFIG_ERROR.
+- If **ddca_init2()** was called again after it failed, a second thread was
+  started to watch for sleep events, so each event was handled twice, and a
+  fatal signal could recurse until the stack overflowed.
 
 ### Building
 
