@@ -596,8 +596,12 @@ static int32_t maybe_signed_data(uint32_t data, int bytect) {
       unsigned int sign_bitno = (bytect * 8) - 1;
       uint32_t sign_mask = (uint32_t) 1 << sign_bitno;  // cast to avoid clang warning
       // printf("     sign_bitno = %d, sign_mask=0x%08x\n", sign_bitno, sign_mask);
-      if (data & sign_mask)    // sign extend, for bytect 4 the shift yields 0 and no bits are set
-         result = (int32_t) (data | ~((sign_mask << 1) - 1));
+      // Sign extend: ~(sign_mask - 1) sets the sign bit, already set, and all
+      // higher bits.  Equivalent form ~((sign_mask << 1) - 1) is correct, since
+      // the unsigned shift wraps to 0 for bytect 4, but Coverity reports the
+      // shift as INTEGER_OVERFLOW (CID 1694766).
+      if (data & sign_mask)
+         result = (int32_t) (data | ~(sign_mask - 1));
       else
          result = data;
    }
