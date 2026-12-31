@@ -77,9 +77,9 @@ do { \
 #define SETCLR_BIT(_flag_var, _bit, _onoff) \
    do { \
       if ( (_onoff) ) \
-        _flag_var |= _bit; \
+        (_flag_var) |= (_bit); \
       else \
-        _flag_var &= ~_bit; \
+        (_flag_var) &= ~(_bit); \
    } while(0)
 
 
