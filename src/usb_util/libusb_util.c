@@ -388,7 +388,6 @@ alt_possible_monitor_dev(
             {
                // TO ADDRESS: WHAT IF MULTIPLE altsettings?  what if they conflict?
 
-               libusb_ref_device(dev);
                // if (debug)
                //    report_dev(dev, NULL, false, 0);
 
@@ -411,6 +410,7 @@ alt_possible_monitor_dev(
                   else {
                      new_node = new_possible_monitor_device();
                      new_node->libusb_device = dev;
+                     libusb_ref_device(dev);      // reference held by new_node
                      new_node->bus = bus;
                      new_node->device_address = device_address;
                      new_node->alt_setting = altset_no;

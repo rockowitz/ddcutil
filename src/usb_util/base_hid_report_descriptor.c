@@ -249,6 +249,10 @@ Hid_Report_Descriptor_Item * tokenize_hid_report_descriptor(Byte * b, int l) {
 
       Byte b0 = b[i] & 0x03;                  // first 2 bits are size indicator, 0, 1, 2, or 3
       cur->bsize_bytect = (b0 == 3) ? 4 : b0; // actual number of bytes
+      if (i + 1 + cur->bsize_bytect > l) {    // truncated final item
+         free(cur);
+         break;
+      }
       cur->btype = (b[i] & (0x03 << 2))>>2;   // next 2 bits are type, shift to range 0..3
       cur->btag = b[i] & ~0x03;               // mask out size bits to get tag
       memcpy(cur->raw_bytes, b+i, 1+cur->bsize_bytect);

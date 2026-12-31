@@ -72,10 +72,9 @@ bool force_hid_monitor_by_vid_pid(uint16_t vid, uint16_t pid) {
 
             // NEC monitors
             {0x0409, 0x040d},    // P232W
-            {0x0409, 0x02b7},    // P241W
             {0x0409, 0x042c},    // P242W
             {0x0409, 0x02bb},    // PA231W
-            {0x0409, 0x02b7},    // PA241W   (mine)
+            {0x0409, 0x02b7},    // P241W, PA241W   (mine)
             {0x0409, 0x02b8},    // PA241W   (seen at RIT)
             {0x0409, 0x042d},    // PA242W
             {0x0409, 0x02b9},    // PA271W
@@ -86,9 +85,8 @@ bool force_hid_monitor_by_vid_pid(uint16_t vid, uint16_t pid) {
             {0x0409, 0x040a},    // MD211G3
             {0x0409, 0x040b},    // MD211C3
             {0x0409, 0x040c},    // MD211C2
-            {0x0409, 0x042b},    // MD242C2
+            {0x0409, 0x042b},    // MD242C2, EA304WMi
             {0x0409, 0x044f},    // EA244UHD
-            {0x0409, 0x042b},    // EA304WMi
             {0x0409, 0x046b},    // PA322UHD
             {0x0409, 0x047d},    // X841UHD
             {0x0409, 0x04ac},    // X981UHD

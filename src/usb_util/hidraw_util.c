@@ -270,7 +270,12 @@ void probe_hidraw_device(char * devname, bool show_monitors_only,  int depth) {
             rpt_hex_dump(buf, res, d2);
          }
       }
-      free_parsed_hid_descriptor(phd);  // not defined, but need to free phd
+      g_ptr_array_free(reports, true);        // reports are owned by phd
+      if (feature_reports) {
+         g_ptr_array_set_free_func(feature_reports, free);   // Vcp_Code_Report, rpt owned by phd
+         g_ptr_array_free(feature_reports, true);
+      }
+      free_parsed_hid_descriptor(phd);
    }
 
    free_hid_report_item_list(report_item_list);
@@ -360,7 +365,7 @@ void probe_hidraw(bool show_monitors_only, int depth) {
    for (int ndx = 0; ndx < hidraw_names->len; ndx++) {
       char * devname = g_ptr_array_index(hidraw_names, ndx);
       // printf("(%s) Probing %s...\n", __func__, devname);
-      probe_hidraw_device(devname, true,  depth);
+      probe_hidraw_device(devname, show_monitors_only,  depth);
    }
    g_ptr_array_free(hidraw_names, true);
 }

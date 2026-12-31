@@ -971,7 +971,7 @@ void report_libusb_device(
    }
    else {
       struct libusb_device_handle * dh = NULL;
-      int rc = libusb_open(dev, &dh);
+      rc = libusb_open(dev, &dh);
       if (rc < 0) {
          REPORT_LIBUSB_ERROR_NOEXIT("libusb_open", rc);
          dh = NULL;   // belt and suspenders
@@ -1146,6 +1146,10 @@ static void report_retrieved_report_descriptor_and_probe(
       } else {
          rpt_vstring(d2, "Not found");
          puts("");
+      }
+      if (vcp_code_report_descriptors) {
+         g_ptr_array_set_free_func(vcp_code_report_descriptors, free);  // rpt owned by phd
+         g_ptr_array_free(vcp_code_report_descriptors, true);
       }
       free_parsed_hid_descriptor(phd);
    }
