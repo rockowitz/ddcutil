@@ -120,7 +120,7 @@ void
 dbgrpt_usb_monitor_info(Usb_Monitor_Info * moninfo, int depth) {
    const int d1 = depth+1;
    const int d2 = depth+2;
-   rpt_structure_loc("Usb_Monitor_Info", moninfo, d1);
+   rpt_structure_loc("Usb_Monitor_Info", moninfo, depth);
    rpt_vstring(d1, "%-20s:    %-4.4s", "marker",              moninfo->marker);
    rpt_vstring(d1, "%-20s:    %s",     "hiddev_device_name",  moninfo->hiddev_device_name);
    rpt_vstring(d1, "%-20s:    %p",     "edid",                moninfo->edid);
