@@ -50,11 +50,13 @@ typedef unsigned char Byte;
  * requires a coverity annotation, e.g. "converity[access_dbuf_in_call]"/
  */
 
-// Alternative that wrappers g_strlcpy() and casts the return value as void
+// Alternatives that wrapper g_strlcpy() and g_strlcat(), casting the return value as void
 // so that there is no compiler/coverity warning re ignored return value.
 #define G_STRLCPY(_dst, _src, _size) \
    (void) g_strlcpy(_dst, _src, _size)
 
+#define G_STRLCAT(_dst, _src, _size) \
+   (void) g_strlcat(_dst, _src, _size)
 
 #define SETCLR_BIT(_flag_var, _bit, _onoff) \
    do { \

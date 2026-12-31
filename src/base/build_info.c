@@ -46,8 +46,8 @@ const char * get_full_ddcutil_version() {
    if (full_ddcutil_version[0] == '\0') {
       G_STRLCPY( full_ddcutil_version, VERSION, 20);
       if (strlen(VERSION_VSUFFIX) > 0) {
-         g_strlcat(full_ddcutil_version, "-", 20);
-         g_strlcat(full_ddcutil_version, VERSION_VSUFFIX, 20);
+         G_STRLCAT(full_ddcutil_version, "-", 20);
+         G_STRLCAT(full_ddcutil_version, VERSION_VSUFFIX, 20);
       }
    }
    return full_ddcutil_version;

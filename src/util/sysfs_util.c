@@ -345,8 +345,8 @@ assemble_sysfs_path2(
       DBGF(debug, "segment_ct: %d, segment=%p", segment_ct, segment);
       // hex_dump((const Byte*)segment,32);
       DBGF(debug, "segment |%s|", segment);
-      g_strlcat(buffer, "/", bufsz);
-      g_strlcat(buffer, segment, bufsz);
+      G_STRLCAT(buffer, "/", bufsz);
+      G_STRLCAT(buffer, segment, bufsz);
    }
    DBGF(debug,"Returning: %s", buffer);
    return buffer;
