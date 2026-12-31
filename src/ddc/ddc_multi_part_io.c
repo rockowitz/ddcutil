@@ -196,6 +196,12 @@ multi_part_read_with_retry(
    int tryctr = 0;
    bool can_retry = true;
    Buffer * accumulator = buffer_new(2048, "multi part read buffer");
+   // Extend as needed rather than asserting if a capabilities string or table
+   // value exceeds the initial size.  Growth is bounded: the fragment offset
+   // is 16 bits, so once the accumulated length passes 0xffff no fragment
+   // offset can match and try_multi_part_read() fails with
+   // DDCRC_MULTI_PART_READ_FRAGMENT.
+   buffer_set_size_increment(accumulator, 2048);
    // Successful fragments do not lower the dynamic sleep step.  Issue #657.
    pdd_set_multi_part_read_in_progress_by_dh(dh, true);
 
