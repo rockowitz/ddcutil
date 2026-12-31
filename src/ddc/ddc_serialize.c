@@ -516,9 +516,9 @@ GPtrArray * ddc_deserialize_displays_or_buses(const char * jstring, Serialize_Mo
       json_t* one_display_or_bus = json_array_get(disp_nodes, dispctr);
       if (! (one_display_or_bus && json_is_object(one_display_or_bus))) {
          if (one_display_or_bus)
-            SEVEREMSG("%s[%d] not found", all, dispctr);
-         else
             SEVEREMSG("%s[%d] is not an object", all, dispctr);
+         else
+            SEVEREMSG("%s[%d] not found", all, dispctr);
          // json_decref(root);
          ok = false;
          goto bye;

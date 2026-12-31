@@ -71,17 +71,6 @@ ddc_test_display_ref_by_selector(Display_Ref * dref, Display_Selector * dsel) {
    }
 
 #ifdef ENABLE_USB
-   if (dsel->hiddev_devno >= 0) {
-      if (dref->io_path.io_mode != DDCA_IO_USB)
-         goto bye;
-      char buf[40];
-      snprintf(buf, 40, "%s/hiddev%d", usb_hiddev_directory(), dsel->hiddev_devno);
-      Usb_Monitor_Info * moninfo = dref->detail;
-      TRACED_ASSERT(memcmp(moninfo->marker, USB_MONITOR_INFO_MARKER, 4) == 0);
-      if (!streq( moninfo->hiddev_device_name, buf))
-         goto bye;
-   }
-
    if (dsel->usb_bus >= 0) {
       if (dref->io_path.io_mode != DDCA_IO_USB)
          goto bye;
