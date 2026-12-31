@@ -3,7 +3,7 @@
  * Demonstrates getting, setting, and interpreting VCP feature values.
  */
 
-// Copyright (C) 2014-2019 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 
@@ -48,8 +48,6 @@ void show_any_value(
         DDCA_Vcp_Value_Type     value_type,
         DDCA_Vcp_Feature_Code   feature_code)
 {
-    char * libopts = "--ddc";  // report DDC/CI data errors to the terminal
-    ddca_init(libopts, DDCA_SYSLOG_ERROR, DDCA_INIT_OPTIONS_NONE);
     DDCA_Status ddcrc;
     DDCA_Any_Vcp_Value * valrec;
 
@@ -80,6 +78,7 @@ void show_any_value(
           printf("%02x", valrec->val.t.bytes[ndx]);
        puts("");
     }
+    ddca_free_any_vcp_value(valrec);
 
  bye:
     return;
@@ -376,10 +375,16 @@ main(int argc, char** argv) {
       which_test = atoi(argv[1]);   // live dangerously, it's test code
    }
 
+   // Initialize explicitly before any other API call, which would otherwise
+   // initialize the library with default options.
+   char * libopts = "--ddc";  // report DDC/CI data errors to the terminal
+   DDCA_Status rc = ddca_init(libopts, DDCA_SYSLOG_ERROR, DDCA_INIT_OPTIONS_NONE);
+   if (rc != 0)
+      DDC_ERRMSG("ddca_init", rc);
+
    ddca_reset_stats();
    set_standard_settings();
 
-   DDCA_Status rc;
    DDCA_Display_Ref dref;
    DDCA_Display_Handle dh = NULL;  // initialize to avoid clang analyzer warning
    int MAX_DISPLAYS = 4;           // limit the number of displays
