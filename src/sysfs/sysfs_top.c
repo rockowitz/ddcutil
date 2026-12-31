@@ -51,7 +51,7 @@ void consolidated_i2c_sysfs_report(int depth) {
    free_conflicting_drivers(conflicts);
    rpt_nl();
 
-   rpt_label(0, "*** Sysfs Reports Done ***");
+   rpt_label(d0, "*** Sysfs Reports Done ***");
    rpt_nl();
 }
 

@@ -264,6 +264,13 @@ Sys_Drm_Connector * one_drm_connector0(
       cur->ddc_i2c_dev_i2c_busno = cbn->ddc_i2c_dev_i2c_busno;
       cur->i2c_busno = cbn->i2c_busno;
       cur->i2c_busno_from_driver = (cbn->i2c_busno >= 0);
+      // QUESTION: Is unconditionally overwriting connector_id the right thing
+      // to do?  It was read from the connector_id attribute above.
+      // get_connector_bus_numbers() reads the same attribute, or sets -1 if it
+      // cannot, so the value is the same unless the attribute is unreadable.
+      // The basic variant, one_basic_drm_connector0() in
+      // sysfs_basic_drm_connector.c, copies cbn->connector_id only if its own
+      // connector_id is < 0.
       cur->connector_id = cbn->connector_id;
       free_connector_bus_numbers(cbn);
       POSSIBLY_WRITE_DETECT_TO_STATUS_BY_CONNECTOR_NAME(fn);
