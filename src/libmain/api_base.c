@@ -418,8 +418,15 @@ get_parsed_libmain_config(const char * libopts_string,
    char ** libopts_tokens = NULL;
    int libopts_token_ct = 0;
    if (libopts_string) {
-      libopts_token_ct = tokenize_options_line(libopts_string, &libopts_tokens);
+      char * errmsg = NULL;
+      libopts_token_ct = tokenize_options_line(libopts_string, &libopts_tokens, &errmsg);
       DBGF(debug, "libopts_token_ct = %d, libopts_tokens=%p:", libopts_token_ct,libopts_tokens);
+      if (libopts_token_ct < 0) {
+         result = ERRINFO_NEW(DDCRC_INVALID_CONFIG_FILE, "Invalid option string: %s", libopts_string);
+         errinfo_add_cause(result, errinfo_new(DDCRC_INVALID_CONFIG_FILE, __func__, "%s", errmsg));
+         free(errmsg);
+         libopts_token_ct = 0;
+      }
       if (debug)
          ntsa_show(libopts_tokens);
    }
@@ -438,8 +445,8 @@ get_parsed_libmain_config(const char * libopts_string,
    int     new_argc = 0;
    char *  untokenized_option_string = NULL;
 
-   if (disable_config_file) {
-      DBGF(debug, "config file disabled");
+   if (result || disable_config_file) {
+      DBGF(debug, "options string invalid or config file disabled");
       new_argv = ntsa_copy(cmd_name_array, true);
       new_argc = ntsa_length(cmd_name_array);
       ntsa_free(cmd_name_array, true);
