@@ -381,6 +381,10 @@ minor bug fixes for specific situations.
   - reported a user whose primary group is i2c as not a member of group i2c.
   - reported a user just added to group i2c as having the group before it
     takes effect at the next login.  This case is now reported as a warning.
+- If neither HOME nor XDG_CACHE_HOME was set, e.g. in a system service,
+  **ddcutil** and **libddcutil** initialization failed: "Unable to determine
+  dynamic sleep stats file name".  Dynamic sleep statistics are now neither
+  restored nor saved in this case.
 
 ### Shared Library
 
