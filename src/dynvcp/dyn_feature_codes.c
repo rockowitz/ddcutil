@@ -147,7 +147,7 @@ dyn_get_feature_metadata_by_dfr_and_vspec_dfm(
              if (dfr_metadata->sl_values)
                 result->nontable_formatter_sl = dyn_format_feature_detail_sl_lookup_with_sh;  // HACK
              else
-                result->nontable_formatter = format_feature_detail_sl_byte;
+                result->nontable_formatter = format_feature_detail_sh_sl_bytes;
           }
           else if (dfr_metadata->version_feature_flags & DDCA_STD_CONT)
              result->nontable_formatter = format_feature_detail_standard_continuous;
