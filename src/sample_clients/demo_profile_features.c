@@ -2,7 +2,7 @@
  *
  * Demonstrates save and restore of profile related features.
  */
-// Copyright (C) 2014-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <assert.h>
@@ -32,7 +32,7 @@ DDCA_Display_Ref  get_dref_by_dispno(int dispno) {
    DDCA_Display_Identifier did;
    DDCA_Display_Ref        dref = NULL;
 
-   ddca_create_dispno_display_identifier(1, &did);     // always succeeds
+   ddca_create_dispno_display_identifier(dispno, &did);     // always succeeds
    DDCA_Status rc = ddca_get_display_ref(did, &dref);
    if (rc != 0) {
       DDC_ERRMSG("ddca_create_display_ref", rc);
