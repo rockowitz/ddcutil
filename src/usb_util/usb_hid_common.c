@@ -53,7 +53,7 @@ const char * collection_type_name(uint8_t collection_type) {
  *
  * Returns    true/false
  */
-bool force_hid_monitor_by_vid_pid(int16_t vid, int16_t pid) {
+bool force_hid_monitor_by_vid_pid(uint16_t vid, uint16_t pid) {
    struct vid_pid {
       uint16_t   vid;
       uint16_t   pid;
@@ -138,7 +138,7 @@ bool force_hid_monitor_by_vid_pid(int16_t vid, int16_t pid) {
  *
  * Returns    true/false
  */
-bool deny_hid_monitor_by_vid_pid(int16_t vid, int16_t pid) {
+bool deny_hid_monitor_by_vid_pid(uint16_t vid, uint16_t pid) {
    struct vid_pid {
       uint16_t   vid;
       uint16_t   pid;
