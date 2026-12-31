@@ -1741,7 +1741,7 @@ format_feature_detail_x62_audio_speaker_volume(
      else if (code_info->sl == 0xff)
         snprintf(buffer, bufsz, "Mute (0xff)");
      else
-        snprintf(buffer, bufsz, "Volume level: %d (00x%02x)", code_info->sl, code_info->sl);
+        snprintf(buffer, bufsz, "Volume level: %d (0x%02x)", code_info->sl, code_info->sl);
   }
   return true;
 }
@@ -2103,7 +2103,7 @@ format_feature_detail_xc0_display_usage_time(
 
 // 0xc6
 static bool
-format_feature_detail_x6c_application_enable_key(
+format_feature_detail_xc6_application_enable_key(
         Nontable_Vcp_Value * code_info,
         DDCA_MCCS_Version_Spec vcp_version,
         char * buffer,
@@ -4018,7 +4018,7 @@ VCP_Feature_Table_Entry vcp_code_table[] = {
    },
    {  .code=0xc6,
       .vcp_spec_groups = VCP_SPEC_MISC, // 2.0
-      .nontable_formatter=format_feature_detail_x6c_application_enable_key,
+      .nontable_formatter=format_feature_detail_xc6_application_enable_key,
       .desc = "A 2 byte value used to allow an application to only operate with known products.",
       .v20_flags = DDCA_RO | DDCA_COMPLEX_NC,
       .v20_name = "Application enable key",
@@ -4453,7 +4453,7 @@ static void init_func_name_table() {
    RTTI_ADD_FUNC(format_feature_detail_xbe_link_control);
    RTTI_ADD_FUNC(format_feature_detail_xc0_display_usage_time);
    RTTI_ADD_FUNC(format_feature_detail_xca_osd_button_control);
-   RTTI_ADD_FUNC(format_feature_detail_x6c_application_enable_key);
+   RTTI_ADD_FUNC(format_feature_detail_xc6_application_enable_key);
    RTTI_ADD_FUNC(format_feature_detail_xc8_display_controller_type);
    RTTI_ADD_FUNC(format_feature_detail_xc9_xdf_version);
    RTTI_ADD_FUNC(vcp_find_feature_by_hexid_w_default);

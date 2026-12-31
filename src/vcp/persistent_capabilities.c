@@ -69,10 +69,11 @@ delete_capabilities_file() {
       int rc = unlink(fn);
       if (rc < 0) {
          // should never occur
+         int errsv = errno;
          SEVEREMSG("Unexpected error deleting file %s: %s",
-               fn, strerror(errno));
+               fn, strerror(errsv));
          fprintf(fout(), "Unexpected error deleting file %s: %s\n",
-                         fn, strerror(errno));
+                         fn, strerror(errsv));
       }
    }
    else {
@@ -132,7 +133,7 @@ load_persistent_capabilities_file(GHashTable** capabilities_hash_loc) {
                   }
                   else {
                      *colon = '\0';
-                     g_hash_table_insert(capabilities_hash, g_strdup(aline), g_strdup(colon+1));
+                     g_hash_table_insert(*capabilities_hash_loc, g_strdup(aline), g_strdup(colon+1));
                   }
                }
                free(aline);
@@ -158,7 +159,7 @@ bye:
 
 static void save_persistent_capabilities_file() {
    bool debug = false;
-   char * data_file_name = xdg_cache_home_file("ddcutil", "capabilities");
+   char * data_file_name = capabilities_cache_file_name();
    DBGTRC_STARTING(debug, TRACE_GROUP, "capabilities_cache_enabled: %s, data_file_name=%s",
                               sbool(capabilities_cache_enabled), data_file_name);
 
