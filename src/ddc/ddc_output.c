@@ -708,9 +708,8 @@ ddc_get_formatted_value_for_dfm(
 
          if (ok) {
             if (prefix_value_with_feature_code) {
-               *formatted_value_loc = calloc(1, strlen(formatted_data) + 50);
-               snprintf(*formatted_value_loc, strlen(formatted_data) + 49,
-                        FMT_CODE_NAME_DETAIL_WO_NL,
+               // sized to fit, the feature name can be longer than the 30 column field
+               *formatted_value_loc = g_strdup_printf(FMT_CODE_NAME_DETAIL_WO_NL,
                         feature_code, feature_name, formatted_data);
                free(formatted_data);
             }
