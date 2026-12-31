@@ -274,24 +274,24 @@ char * interpret_property_flags(uint32_t flags) {
             ", ");
    int bufsz = strlen(names) + 100;    // in case we need to append
    char * buf = get_thread_dynamic_buffer(&buf_key, &buf_len_key, bufsz);
-   STRLCPY(buf, names, bufsz);
+   g_strlcpy(buf, names, bufsz);
    free(names);
 
    uint32_t extended_type = flags & DRM_MODE_PROP_EXTENDED_TYPE;
    if (extended_type) {
       if (strlen(buf) > 0)
-         STRLCAT(buf, ", ", bufsz);
+         g_strlcat(buf, ", ", bufsz);
       char * extended_name = "other extended type";
       if (extended_type == DRM_MODE_PROP_OBJECT)
          extended_name = "DRM_MODE_PROP_OBJECT";
       else if (extended_type == DRM_MODE_PROP_SIGNED_RANGE)
          extended_name = "DRM_MODE_PROP_SIGNED_RANGE";
-      STRLCAT(buf, extended_name, bufsz);
+      g_strlcat(buf, extended_name, bufsz);
    }
    if (flags & DRM_MODE_PROP_ATOMIC) {
       if (strlen(buf) > 0)
-         STRLCAT(buf, ", ", bufsz);
-      STRLCAT(buf,  "DRM_MODE_PROP_ATOMIC", bufsz);
+         g_strlcat(buf, ", ", bufsz);
+      g_strlcat(buf,  "DRM_MODE_PROP_ATOMIC", bufsz);
    }
    return buf;
 }

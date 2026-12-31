@@ -335,7 +335,7 @@ get_fallback_hiddev_edid(int fd, struct hiddev_devinfo * dev_info) {
    if (model_sn)
       free_model_sn_pair(model_sn);
    if (parsed_edid)
-      STRLCPY(parsed_edid->edid_source, edid_source, EDID_SOURCE_FIELD_SIZE);
+      g_strlcpy(parsed_edid->edid_source, edid_source, EDID_SOURCE_FIELD_SIZE);
    DBGTRC_DONE(debug, TRACE_GROUP, "Returning: %p", parsed_edid);
    return parsed_edid;
 }

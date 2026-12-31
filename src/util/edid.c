@@ -345,7 +345,7 @@ Parsed_Edid * create_parsed_edid2(const Byte* edidbytes, const char * source) {
    Parsed_Edid * edid = create_parsed_edid(edidbytes);
    if (edid) {
       assert(source && strlen(source) < EDID_SOURCE_FIELD_SIZE);
-      STRLCPY(edid->edid_source, source, EDID_SOURCE_FIELD_SIZE);
+      g_strlcpy(edid->edid_source, source, EDID_SOURCE_FIELD_SIZE);
    }
    return edid;
 }

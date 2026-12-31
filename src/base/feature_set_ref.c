@@ -170,7 +170,7 @@ char * feature_set_flag_names_t(Feature_Set_Flags flags) {
              feature_set_flag_table,
              false,                      // use value name, not description
              "|");                      // sepstr
-   STRLCPY(buf, s, 100);
+   g_strlcpy(buf, s, 100);
    free(s);
    return buf;
 }

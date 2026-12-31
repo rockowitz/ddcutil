@@ -40,7 +40,7 @@ mmk_value(
    Monitor_Model_Key  result;
    // memcpy(result.marker, MONITOR_MODEL_KEY_MARKER, 4);
    (void) g_strlcpy(result.mfg_id,     mfg_id,     EDID_MFG_ID_FIELD_SIZE);
-   STRLCPY(result.model_name, model_name, EDID_MODEL_NAME_FIELD_SIZE);
+   g_strlcpy(result.model_name, model_name, EDID_MODEL_NAME_FIELD_SIZE);
    FIXUP_MODEL_NAME(result.model_name);
    result.product_code = product_code;
    result.defined = true;
@@ -91,8 +91,8 @@ mmk_new(
 
    Monitor_Model_Key * result = calloc(1, sizeof(Monitor_Model_Key));
    // memcpy(result->marker, MONITOR_MODEL_KEY_MARKER, 4);
-   STRLCPY(result->mfg_id,     mfg_id,     EDID_MFG_ID_FIELD_SIZE);
-   STRLCPY(result->model_name, model_name, EDID_MODEL_NAME_FIELD_SIZE);
+   g_strlcpy(result->mfg_id,     mfg_id,     EDID_MFG_ID_FIELD_SIZE);
+   g_strlcpy(result->model_name, model_name, EDID_MODEL_NAME_FIELD_SIZE);
    FIXUP_MODEL_NAME(result->model_name);
    result->product_code = product_code;
    result->defined = true;
