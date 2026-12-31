@@ -116,12 +116,27 @@ char * uid_name(int uid) {
  *  @param gid  group id
  *  @return name of group, or "unknown" if unrecognized
  *
- *  The returned string should not be freed.
+ *  The returned string should not be freed.  It is an interned string,
+ *  valid for the life of the process, so the results of multiple calls,
+ *  e.g. for gid and egid, can be used together.  Thread safe.
  */
 char * gid_name(int gid) {
-   struct group * gr = getgrgid(gid);
-   char*  gid_name = gr ? gr->gr_name : "unknown";
-   return gid_name;
+   char * result = "unknown";
+   struct group   grp;
+   struct group * gr = NULL;
+   long   bufsz = sysconf(_SC_GETGR_R_SIZE_MAX);
+   if (bufsz <= 0)
+      bufsz = 1024;
+   char * buf = g_malloc(bufsz);
+   int rc;
+   while ( (rc = getgrgid_r(gid, &grp, buf, bufsz, &gr)) == ERANGE) {
+      bufsz *= 2;
+      buf = g_realloc(buf, bufsz);
+   }
+   if (rc == 0 && gr)
+      result = (char *) g_intern_string(gr->gr_name);
+   g_free(buf);
+   return result;
 }
 
 

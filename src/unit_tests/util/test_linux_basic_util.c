@@ -101,6 +101,15 @@ int main(int argc, char ** argv) {
    if (pw_cur)
       CK_STR(name_cur, pw_cur->pw_name);
 
+   // results of separate gid_name() calls remain valid together
+   char * gname_root = gid_name(0);
+   char * gname_cur  = gid_name(getgid());
+   CK_STR(gname_root, "root");
+   struct group * gr_cur = getgrgid(getgid());
+   if (gr_cur)
+      CK_STR(gname_cur, gr_cur->gr_name);
+   CK_STR(gid_name(999999998), "unknown");   // no such group
+
    // check_group_i2c_collect() reports whether this process has group i2c
    bool expect_i2c = false;
    struct group * gr_i2c = getgrnam("i2c");
