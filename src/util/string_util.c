@@ -11,6 +11,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <glib-2.0/glib.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -491,7 +492,7 @@ char * strjoin( const char ** pieces, const int ct0, const char * sepstr) {
 
 // TO DO: generalize
 char * int_array_to_string(uint16_t * start, int ct) {
-   int bufsz = ct*10;
+   int bufsz = ct*10 + 1;     // + 1 so that ct == 0 returns ""
    char * buf = calloc(1, bufsz);
    int next = 0;
    for (int ctr =0; ctr < ct && next < bufsz; ctr++) {
@@ -1183,6 +1184,9 @@ bool str_to_int(const char * sval, int * p_ival, int base)
  * \remark
  * If conversion fails, the value pointed to by **p_fval** is unchanged.
  * @remark
+ * Values that are not finite, i.e. "nan", "inf", or a value that overflows
+ * a float, are rejected.  A NaN would otherwise pass every range check.
+ * @remark
  * This function wraps system function strtof(), hiding the ugly details.
  */
 bool str_to_float(const char * sval, float * p_fval)
@@ -1196,7 +1200,7 @@ bool str_to_float(const char * sval, float * p_fval)
       char * tailptr;
       float result = strtof(sval, &tailptr);
 
-      if (*tailptr == '\0') {
+      if (*tailptr == '\0' && isfinite(result)) {
          *p_fval = result;
          ok = true;
       }
@@ -1224,6 +1228,10 @@ bool str_to_float(const char * sval, float * p_fval)
  * @retval **true**  successful conversion,
  * @retval **false** string does not consist of hex characters,
  *                    or is not 2 characters in length.
+ *
+ * @remark
+ * Both characters must be hex digits.  strtol() alone would also accept
+ * a sign or leading white space, e.g. "-1" as 0xff.
  */
 bool hhs_to_byte_in_buf(const char * s, Byte * result)
 {
@@ -1232,7 +1240,7 @@ bool hhs_to_byte_in_buf(const char * s, Byte * result)
    //assert(strlen(s) == 2);
 
    bool ok = true;
-   if (strlen(s) != 2)
+   if (strlen(s) != 2 || !isxdigit((unsigned char) s[0]) || !isxdigit((unsigned char) s[1]))
       ok = false;
    else {
       char * endptr = NULL;
@@ -1931,14 +1939,15 @@ bool apply_filter_terms(const char * text, char ** terms, bool ignore_case)
 char * canonicalize_possible_hex_value(char * string_value) {
    assert(string_value);
 
-   int bufsz = strlen(string_value) + 1 + 1;  // 1 for possible increased length, 1 for terminating null
+   int len = strlen(string_value);
+   int bufsz = len + 1 + 1;  // 1 for possible increased length, 1 for terminating null
    char * buf = calloc(1, bufsz);
    if (*string_value == 'X' || *string_value == 'x' ) {
       // increases string size by 1
       snprintf(buf, bufsz, "0x%s", string_value+1);
    }
-   else if (*(string_value + strlen(string_value)-1) == 'H' ||
-            *(string_value + strlen(string_value)-1) == 'h' )
+   else if (len > 0 &&
+            (string_value[len-1] == 'H' || string_value[len-1] == 'h') )
    {
       // increases string size by 1
       int newlen = strlen(string_value)-1;

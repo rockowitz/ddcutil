@@ -180,6 +180,8 @@ static void test_build(void) {
    CK_STR(str_replace_char(rc2, 'z', '_'), "abc");   // no match, unchanged
 
    CK_STR_FREE(int_array_to_string((uint16_t[]){1, 22, 333}, 3), "1, 22, 333");
+   CK_STR_FREE(int_array_to_string((uint16_t[]){65535, 65535}, 2), "65535, 65535");
+   CK_STR_FREE(int_array_to_string(NULL, 0), "");       // empty array
 }
 
 static void test_sbuf_append(void) {
@@ -262,6 +264,12 @@ static void test_numeric(void) {
    CK(!str_to_float("abc", &fval));
    CK(!str_to_float("3.5x", &fval));
    CK(!str_to_float("", &fval));
+   // not finite: rejected, and the value is left unchanged
+   fval = 1.0f;
+   CK(!str_to_float("nan", &fval) && fval == 1.0f);
+   CK(!str_to_float("inf", &fval) && fval == 1.0f);
+   CK(!str_to_float("-infinity", &fval) && fval == 1.0f);
+   CK(!str_to_float("1e50", &fval) && fval == 1.0f);   // overflows a float
 }
 
 static void test_hex_conv(void) {
@@ -272,6 +280,10 @@ static void test_hex_conv(void) {
    CK(!hhs_to_byte_in_buf("f", &b));       // wrong length
    CK(!hhs_to_byte_in_buf("fff", &b));
    CK(!hhs_to_byte_in_buf("gg", &b));      // not hex
+   CK(!hhs_to_byte_in_buf("-1", &b));      // sign
+   CK(!hhs_to_byte_in_buf("+f", &b));
+   CK(!hhs_to_byte_in_buf(" f", &b));      // leading white space
+   CK(!hhs_to_byte_in_buf("0x", &b));
 
    CK(hhc_to_byte_in_buf("ffxx", &b) && b == 0xff);   // only first 2 chars used
    CK(hhc_to_byte_in_buf("1a", &b) && b == 0x1a);
@@ -302,6 +314,8 @@ static void test_hex_conv(void) {
    CK_STR_FREE(canonicalize_possible_hex_value("1ah"), "0x1a");
    CK_STR_FREE(canonicalize_possible_hex_value("0X1a"), "0x1a");
    CK_STR_FREE(canonicalize_possible_hex_value("123"), "123");   // no hex marker
+   CK_STR_FREE(canonicalize_possible_hex_value(""), "");         // empty string
+   CK_STR_FREE(canonicalize_possible_hex_value("h"), "0x");
 }
 
 static void test_hexstring(void) {
