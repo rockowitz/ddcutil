@@ -2,10 +2,11 @@
  *
  *  Standalone unit tests for the functions in src/util/ddcutil_config_file.c.
  *
- *  tokenize_options_line() splits a string the way a shell would (via wordexp),
- *  so it is checked against exact token lists for quoting, whitespace, variable
- *  expansion, and the error cases (unmatched quote, rejected command
- *  substitution).  read_ddcutil_config_file() and apply_config_file() are driven
+ *  tokenize_options_line() splits a string using shell quoting rules (via
+ *  g_shell_parse_argv()), without expanding anything, so it is checked against
+ *  exact token lists for quoting, whitespace, characters taken literally ($, *,
+ *  ;), and the unmatched quote error case, both with the error message returned
+ *  and written to stderr.  read_ddcutil_config_file() and apply_config_file() are driven
  *  by pointing $XDG_CONFIG_HOME at a temporary directory holding a synthetic
  *  ddcutilrc, so the merged option string and argv are fully determined.
  *
@@ -77,54 +78,70 @@ static void test_tokenize(void) {
    char ** tokens;
    int ct;
 
-   ct = tokenize_options_line("one two three", &tokens);
+   ct = tokenize_options_line("one two three", &tokens, NULL);
    CK_INT(ct, 3);
    CK_NTSA(tokens, "one", "two", "three");
    ntsa_free(tokens, true);
 
    // leading/trailing/collapsed whitespace is ignored
-   ct = tokenize_options_line("   a    b  ", &tokens);
+   ct = tokenize_options_line("   a    b  ", &tokens, NULL);
    CK_INT(ct, 2);
    CK_NTSA(tokens, "a", "b");
    ntsa_free(tokens, true);
 
-   // empty string -> no tokens
-   ct = tokenize_options_line("", &tokens);
+   // empty or blank string -> no tokens, not an error
+   ct = tokenize_options_line("", &tokens, NULL);
    CK_INT(ct, 0);
+   CK(tokens != NULL && tokens[0] == NULL);
+   ntsa_free(tokens, true);
+   ct = tokenize_options_line("   ", &tokens, NULL);
+   CK_INT(ct, 0);
+   CK(tokens != NULL && tokens[0] == NULL);
    ntsa_free(tokens, true);
 
    // single-quoted string is one token, quotes removed
-   ct = tokenize_options_line("'hello world' x", &tokens);
+   ct = tokenize_options_line("'hello world' x", &tokens, NULL);
    CK_INT(ct, 2);
    CK_NTSA(tokens, "hello world", "x");
    ntsa_free(tokens, true);
 
    // double quotes likewise
-   ct = tokenize_options_line("\"dq string\"", &tokens);
+   ct = tokenize_options_line("\"dq string\"", &tokens, NULL);
    CK_INT(ct, 1);
    CK_NTSA(tokens, "dq string");
    ntsa_free(tokens, true);
 
-   // environment variable expansion
-   setenv("DDCUTIL_TEST_VAR", "expanded", 1);
-   ct = tokenize_options_line("$DDCUTIL_TEST_VAR tail", &tokens);
+   // backslash escapes a blank
+   ct = tokenize_options_line("a\\ b c", &tokens, NULL);
    CK_INT(ct, 2);
-   CK_NTSA(tokens, "expanded", "tail");
+   CK_NTSA(tokens, "a b", "c");
    ntsa_free(tokens, true);
 
-   // error cases return 0 and an empty (non-NULL) array; the function writes a
-   // diagnostic to stderr, redirected away here to keep the log clean
+   // nothing is expanded: variables, wildcards, and command substitution are
+   // taken literally, and shell operators such as ';' are ordinary characters
+   setenv("DDCUTIL_TEST_VAR", "expanded", 1);
+   ct = tokenize_options_line("$DDCUTIL_TEST_VAR * a;b $(echo", &tokens, NULL);
+   CK_INT(ct, 4);
+   CK_NTSA(tokens, "$DDCUTIL_TEST_VAR", "*", "a;b", "$(echo");
+   ntsa_free(tokens, true);
+
+   // unmatched quote: -EBADMSG, an empty (non-NULL) array, and an error message
+   char * errmsg = NULL;
+   ct = tokenize_options_line("x 'unterminated", &tokens, &errmsg);
+   CK_INT(ct, -EBADMSG);
+   CK(tokens != NULL && tokens[0] == NULL);
+   CK(errmsg != NULL && strlen(errmsg) > 0);
+   ntsa_free(tokens, true);
+   g_free(errmsg);
+
+   // with no errmsg_loc the message goes to stderr, redirected away here to
+   // keep the log clean
    int saved = dup(STDERR_FILENO);
    FILE * devnull = fopen("/dev/null", "w");
    if (devnull) dup2(fileno(devnull), STDERR_FILENO);
 
-   ct = tokenize_options_line("'unterminated", &tokens);    // unmatched quote
-   CK_INT(ct, 0);
-   CK(tokens != NULL && tokens[0] == NULL);
-   ntsa_free(tokens, true);
-
-   ct = tokenize_options_line("$(echo hi)", &tokens);        // command substitution rejected
-   CK_INT(ct, 0);
+   ct = tokenize_options_line("\"unterminated", &tokens, NULL);
+   CK_INT(ct, -EBADMSG);
    CK(tokens != NULL && tokens[0] == NULL);
    ntsa_free(tokens, true);
 
@@ -204,6 +221,37 @@ static void test_apply_config(void) {
    g_free(dir);
 }
 
+// An options string that cannot be tokenized is a configuration file error.
+// The original arguments are returned.
+static void test_apply_config_bad_quoting(void) {
+   const char * rc =
+      "[ddcutil]\n"
+      "options = --verbose \"--sleep-multiplier 2\n";
+   char * dir = make_config("ddcutilrc", rc);
+
+   char * old_argv[] = { "ddcutil", "--foo", NULL };
+   int    old_argc   = 2;
+   int    new_argc   = 0;
+   char ** new_argv  = NULL;
+   char * untok = NULL;
+   char * fn    = NULL;
+   GPtrArray * errs = g_ptr_array_new_with_free_func(g_free);
+
+   int arc = apply_config_file("ddcutil", old_argc, old_argv,
+                               &new_argc, &new_argv, &untok, &fn, errs);
+   CK_INT(arc, -EBADMSG);
+   CK_INT(errs->len, 1);
+   CK(untok == NULL);
+   CK_INT(new_argc, 2);
+   CK_NTSA(new_argv, "ddcutil", "--foo");
+
+   ntsa_free(new_argv, true);
+   free(untok);
+   free(fn);
+   g_ptr_array_free(errs, TRUE);
+   g_free(dir);
+}
+
 static void test_missing_config(void) {
    char tmpl[] = "/tmp/test_cfg_XXXXXX";
    char * dir = mkdtemp(tmpl);                    // empty: no ddcutil subdir
@@ -226,6 +274,7 @@ int main(int argc, char ** argv) {
    test_tokenize();
    test_read_config();
    test_apply_config();
+   test_apply_config_bad_quoting();
    test_missing_config();
 
    printf("\n%s: %d checks, %d passed, %d failed\n",

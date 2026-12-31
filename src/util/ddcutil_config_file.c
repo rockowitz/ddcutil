@@ -17,7 +17,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <wordexp.h>
 
 #include "debug_util.h"
 #include "error_info.h"
@@ -29,43 +28,56 @@
 #include "ddcutil_config_file.h"
 
 
-/** Tokenize a string as per the command line
+/** Tokenizes a string as per the command line.
  *
- *  @param  string to tokenize
- *  @param  tokens_loc where to return the address of a null-terminated list of tokens
- *  @return number of tokens
+ *  Tokens are separated by blanks.  Shell style quoting with single quotes,
+ *  double quotes, and backslashes is honored, but nothing is expanded:
+ *  not variables, not "~", and not wildcards.
+ *
+ *  @param  string      string to tokenize
+ *  @param  tokens_loc  where to return the address of a null-terminated list of tokens
+ *  @param  errmsg_loc  if non-NULL, where to return a newly allocated error message,
+ *                      NULL if none.  If NULL, the error message is written to stderr.
+ *  @return number of tokens, -EBADMSG if the string is invalid, e.g. has an
+ *          unmatched quotation mark
  *
  *  @remark
- *  The caller is responsible for freeing the list of tokens
+ *  - On error, an empty list of tokens is returned.
+ *  - The caller is responsible for freeing the list of tokens
  */
-int tokenize_options_line(const char * string, char ***tokens_loc) {
+int tokenize_options_line(const char * string, char ***tokens_loc, char ** errmsg_loc) {
    bool debug = false;
    DBGF(debug,"string -> |%s|", string);
-   // Zero-initialized so that wordfree() below is always safe to call: on
-   // some syntax errors (e.g. an unterminated quote) wordexp() returns
-   // failure without touching p at all, leaving we_wordv/we_wordc as
-   // uninitialized stack garbage if p were not pre-zeroed.
-   wordexp_t p = {0};
-   int flags = WRDE_NOCMD;
-   if (debug)
-      flags |= WRDE_SHOWERR;
-   int rc = wordexp(string, &p, flags);
-   DBGF(debug, "wordexp returned %d", rc);
-   if (rc != 0) {
-      fprintf(stderr, "Error tokenizing options line: |%s|\n", string);
-      *tokens_loc = ntsa_create_empty_array();
-      // On failure structure pointed to by p may be partially filled.
-      // The safe pattern is to always call wordfree() on error.
-      wordfree(&p);
-      return 0;
+   if (errmsg_loc)
+      *errmsg_loc = NULL;
+
+   int result = 0;
+   int argc = 0;
+   char ** argv = NULL;
+   GError * error = NULL;
+   if (g_shell_parse_argv(string, &argc, &argv, &error)) {
+      *tokens_loc = argv;
+      result = argc;
    }
-   *tokens_loc = p.we_wordv;
+   else {
+      *tokens_loc = ntsa_create_empty_array();
+      // An empty or blank string is not an error, just no tokens.
+      if (!g_error_matches(error, G_SHELL_ERROR, G_SHELL_ERROR_EMPTY_STRING)) {
+         if (errmsg_loc)
+            *errmsg_loc = g_strdup(error->message);
+         else
+            fprintf(stderr, "Error tokenizing options string: %s\n", error->message);
+         result = -EBADMSG;
+      }
+      g_error_free(error);
+   }
+
    if (debug) {
       DBGF(debug,"Tokens:");
       ntsa_show(*tokens_loc);
-      DBGF(debug, "Returning: %zd", p.we_wordc);
+      DBGF(debug, "Returning: %d", result);
    }
-   return p.we_wordc;
+   return result;
 }
 
 
@@ -254,12 +266,14 @@ int merge_command_tokens(
  *  @param  new_argv_loc      where to return the address of the updated argv
  *                            as a Null_Terminated_String_Array, contains old_argv if error
  *  @param  untokenized_config_options_loc
- *                            where to return untokenized option string obtained from ini file
+ *                            where to return untokenized option string obtained from ini file,
+ *                            NULL if error
  *  @param  configure_fn_loc  where to return name of configuration file,
  *                            NULL if not found
  *  @param  errmsgs           if non-NULL, collects error messages as text strings
  *  @retval 0                 success.
- *  @retval -EBADMSG          config file syntax error
+ *  @retval -EBADMSG          config file syntax error, including an options string
+ *                            that cannot be tokenized, e.g. has an unmatched quotation mark
  *  @retval < 0               error reading or parsing the configuration file.
  *                            n. it is not an error if the configuration file does not exist.
  */
@@ -309,19 +323,39 @@ int apply_config_file(
    }
    else {
       char ** cmd_prefix_tokens = NULL;
+      char *  errmsg = NULL;
       int prefix_token_ct =
-            tokenize_options_line(*untokenized_config_options_loc, &cmd_prefix_tokens);
+            tokenize_options_line(*untokenized_config_options_loc, &cmd_prefix_tokens, &errmsg);
 
       DBGF(debug, "prefix_token_ct = %d, cmd_prefix_tokens %p: ", prefix_token_ct);
       if (debug)
          ntsa_show(cmd_prefix_tokens);
 
-      *new_argc_loc =  merge_command_tokens(
-                          old_argc,
-                          old_argv,
-                          prefix_token_ct,
-                          cmd_prefix_tokens,
-                          new_argv_loc);
+      if (prefix_token_ct < 0) {
+         // errmsg includes the options string
+         char * s = g_strdup_printf("Invalid options string: %s", errmsg);
+         if (errmsgs)
+            g_ptr_array_add(errmsgs, s);
+         else {
+            fprintf(stderr, "%s\n", s);
+            free(s);
+         }
+         free(errmsg);
+         // as when the file cannot be read, no option string is returned on error
+         free(*untokenized_config_options_loc);
+         *untokenized_config_options_loc = NULL;
+         *new_argv_loc = ntsa_copy(old_argv, true);
+         *new_argc_loc = old_argc;
+         result = -EBADMSG;
+      }
+      else {
+         *new_argc_loc =  merge_command_tokens(
+                             old_argc,
+                             old_argv,
+                             prefix_token_ct,
+                             cmd_prefix_tokens,
+                             new_argv_loc);
+      }
       assert(*new_argc_loc == ntsa_length(*new_argv_loc));
 
       DBGF(debug, "calling ntsa_free() for cmd_prefix_tokens=%p ...", cmd_prefix_tokens);

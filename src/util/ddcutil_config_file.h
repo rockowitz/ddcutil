@@ -1,6 +1,6 @@
 /** @file ddcutil_config_file.h  */
 
-// Copyright (C) 2021-2023 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2021-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #ifndef DDCUTIL_CONFIG_FILE_H_
@@ -16,7 +16,8 @@ extern "C" {
 
 int tokenize_options_line(
       const char *   string,
-      char ***       tokens_loc);
+      char ***       tokens_loc,
+      char **        errmsg_loc);
 
 int read_ddcutil_config_file(
       const char *   ddcutil_application,
