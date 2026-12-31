@@ -389,6 +389,9 @@ minor bug fixes for specific situations.
   API function **ddca_report_displays()** could cause a segfault.
 - Reading a capabilities string or Table type feature value longer than
   about 2,000 bytes caused an assertion failure.
+- For a busy display using a DRM video driver, command **detect** did not
+  report that the I2C device is busy, the likely conflicting driver, or that
+  option ***--force-slave-address*** might help.
 
 ### Shared Library
 
