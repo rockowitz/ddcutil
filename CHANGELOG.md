@@ -387,6 +387,8 @@ minor bug fixes for specific situations.
   restored nor saved in this case.
 - A display disconnected while being reported by command **detect** or
   API function **ddca_report_displays()** could cause a segfault.
+- Reading a capabilities string or Table type feature value longer than
+  about 2,000 bytes caused an assertion failure.
 
 ### Shared Library
 
