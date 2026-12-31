@@ -1935,7 +1935,6 @@ bool apply_filter_terms(const char * text, char ** terms, bool ignore_case)
  *  the returned value valid until the next call to this function on the current
  *  thread.  Would relieve the caller of responsibility for freeing the value.
  */
-
 char * canonicalize_possible_hex_value(char * string_value) {
    assert(string_value);
 
@@ -1961,4 +1960,3 @@ char * canonicalize_possible_hex_value(char * string_value) {
    // DBGMSG("string_value=|%s|, returning |%s|", string_value, buf);
    return buf;
 }
-
