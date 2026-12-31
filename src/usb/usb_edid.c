@@ -245,6 +245,7 @@ get_x11_edid_by_model_sn(char * model_name, char * sn_ascii) {
             break;
          }
          free_parsed_edid(parsed_edid);
+         parsed_edid = NULL;   // else returned if no later output matches
       }
       else {
          if (debug || IS_TRACING() || get_output_level() >= DDCA_OL_VERBOSE) {
