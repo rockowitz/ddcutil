@@ -26,7 +26,7 @@ check_PROGRAMS = ../../unit_test_executables/util/test_string_util ../../unit_te
   ../../unit_test_executables/util/test_linux_util ../../unit_test_executables/util/test_regex_util ../../unit_test_executables/util/test_multi_level_map ../../unit_test_executables/util/test_pnp_ids \
   ../../unit_test_executables/util/test_simple_ini_file ../../unit_test_executables/util/test_subprocess_util ../../unit_test_executables/util/test_sysfs_filter_functions \
   ../../unit_test_executables/util/test_sysfs_util ../../unit_test_executables/util/test_sysfs_i2c_util ../../unit_test_executables/util/test_utilrpt ../../unit_test_executables/util/test_xdg_util \
-  ../../unit_test_executables/util/test_backtrace
+  ../../unit_test_executables/util/test_backtrace ../../unit_test_executables/util/test_coredefs
 TESTS = ../../unit_test_executables/util/test_string_util ../../unit_test_executables/util/test_glib_util ../../unit_test_executables/util/test_debug_util ../../unit_test_executables/util/test_timestamp \
   ../../unit_test_executables/util/test_data_structures ../../unit_test_executables/util/test_file_util_base ../../unit_test_executables/util/test_traced_function_stack ../../unit_test_executables/util/test_msg_util \
   ../../unit_test_executables/util/test_report_util ../../unit_test_executables/util/test_ddcutil_config_file ../../unit_test_executables/util/test_acl_util \
@@ -36,7 +36,7 @@ TESTS = ../../unit_test_executables/util/test_string_util ../../unit_test_execut
   ../../unit_test_executables/util/test_linux_util ../../unit_test_executables/util/test_regex_util ../../unit_test_executables/util/test_multi_level_map ../../unit_test_executables/util/test_pnp_ids \
   ../../unit_test_executables/util/test_simple_ini_file ../../unit_test_executables/util/test_subprocess_util ../../unit_test_executables/util/test_sysfs_filter_functions \
   ../../unit_test_executables/util/test_sysfs_util ../../unit_test_executables/util/test_sysfs_i2c_util ../../unit_test_executables/util/test_utilrpt ../../unit_test_executables/util/test_xdg_util \
-  ../../unit_test_executables/util/test_backtrace
+  ../../unit_test_executables/util/test_backtrace ../../unit_test_executables/util/test_coredefs
 
 # The udev-based tests build only when the udev subsystem is enabled, since the
 # udev_* modules are then compiled into libutil.
@@ -187,6 +187,9 @@ ______unit_test_executables_util_test_xdg_util_LDADD            = $(LIBUTIL) $(G
 ______unit_test_executables_util_test_backtrace_SOURCES         = test_backtrace.c
 ______unit_test_executables_util_test_backtrace_CPPFLAGS        = $(AM_CPPFLAGS) $(GLIB_CFLAGS)
 ______unit_test_executables_util_test_backtrace_LDADD           = $(LIBUTIL) $(GLIB_LIBS)
+______unit_test_executables_util_test_coredefs_SOURCES          = test_coredefs.c
+______unit_test_executables_util_test_coredefs_CPPFLAGS         = $(AM_CPPFLAGS) $(GLIB_CFLAGS)
+______unit_test_executables_util_test_coredefs_LDADD            = $(GLIB_LIBS)
 ______unit_test_executables_util_test_x11_util_SOURCES          = test_x11_util.c
 ______unit_test_executables_util_test_x11_util_CPPFLAGS         = $(AM_CPPFLAGS) $(GLIB_CFLAGS) $(LIBX11_CFLAGS)
 ______unit_test_executables_util_test_x11_util_LDADD            = $(LIBUTIL) $(GLIB_LIBS) $(LIBX11_LIBS) \
