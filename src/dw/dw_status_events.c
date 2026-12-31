@@ -255,6 +255,8 @@ DDCA_Status dw_unregister_display_status_callback(DDCA_Display_Status_Callback_F
 
 
 // originally coded to allow for dref==NULL for bus attach/detach events
+// dref is now required, and the event's io_path is taken from dref->io_path;
+// parameter io_path is used only in the trace
 DDCA_Display_Status_Event
 dw_create_display_status_event(
       DDCA_Display_Event_Type event_type,
@@ -270,7 +272,7 @@ dw_create_display_status_event(
    DDCA_Display_Status_Event evt;
    memset(&evt, 0, sizeof(evt));
    evt.timestamp_nanos = elapsed_time_nanosec();
-   evt.dref = dref_to_ddca_dref(dref);  // 0 if dref == NULL
+   evt.dref = dref_to_ddca_dref(dref);
    evt.event_type = event_type;
    if (connector_name)
       g_snprintf(evt.connector_name, sizeof(evt.connector_name), "%s", connector_name);
