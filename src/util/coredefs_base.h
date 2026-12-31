@@ -48,16 +48,13 @@ typedef unsigned char Byte;
  * Surrounding the strndup() expression in parentheses, as suggested in the stackoverflow
  * thread, works for gcc 7 and 8, but still triggers the Coverity Scan diagnostics, which
  * requires a coverity annotation, e.g. "converity[access_dbuf_in_call]"/
- *
- * Using memcpy() avoids all the warnings, but has the drawback that STRLCPY(), unlike
- * strndup() etc., does not have a return value, so is not a drop-in replacement.
- * However, in practice, that return value is not used by callers.
  */
 
 // Alternative that wrappers g_strlcpy() and casts the return value as void
 // so that there is no compiler/coverity warning re ignored return value.
 #define G_STRLCPY(_dst, _src, _size) \
    (void) g_strlcpy(_dst, _src, _size)
+
 
 #define SETCLR_BIT(_flag_var, _bit, _onoff) \
    do { \
