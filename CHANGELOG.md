@@ -567,6 +567,9 @@ The released library file is libddcutil.so.5.6.3.
 - After **ddca_set_display_sleep_multiplier()**, or **ddca_set_sleep_multiplier()**
   with a display open, DDC operations on the display used freed memory, which
   could cause a segmentation fault.
+- If the dynamic sleep statistics file could not be written and was invalid
+  when it was read back during **ddca_redetect_displays()**, later DDC
+  operations used freed memory, which could cause a segmentation fault.
 
 ### Building
 
