@@ -88,7 +88,7 @@ app_set_vcp_value(
       char *            new_value,
       bool              force)
 {
-   assert(new_value && strlen(new_value) > 0);
+   assert(new_value);
    bool debug = false;
    DBGTRC_STARTING(debug,TRACE_GROUP, "feature=0x%02x, new_value=%s, value_type=%s, force=%s",
                 feature_code, new_value, setvcp_value_type_name(value_type), sbool(force));
@@ -100,6 +100,12 @@ app_set_vcp_value(
    bool                       good_value = false;
    DDCA_Any_Vcp_Value         vrec;
    Byte *                     value_bytes = NULL;
+
+   // e.g. ddcutil setvcp 10 ""
+   if (strlen(new_value) == 0) {
+      ddc_excp = ERRINFO_NEW(DDCRC_ARG, "Invalid VCP value: \"\"");
+      goto bye;
+   }
 
    dfm = dyn_get_feature_metadata_by_dh(feature_code,dh, /*check_udf=*/ true, (force || feature_code >= 0xe0) );
    if (!dfm) {
