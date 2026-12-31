@@ -338,17 +338,8 @@ ddc_report_display_by_dref(Display_Ref * dref, int depth) {
                    msg = "This monitor does not support DDC/CI. (I2C slave address x37 is unresponsive.)";
                    vmsg = "If the monitor's on screen display has a DDC/CI setting, check it is enabled.";
                 }
-                else if (drm_dpms || drm_status || drm_enabled) {
-                   if (drm_dpms && !streq(drm_dpms,"On")) {
-                      rpt_vstring(d1, "DRM reports the monitor is in a DPMS sleep state (%s).", drm_dpms);
-                   }
-                   if (drm_enabled && !streq(drm_enabled,"enabled")) {
-                      rpt_vstring(d1, "DRM reports the monitor is %s.", drm_enabled);
-                   }
-                   if (drm_status && !streq(drm_status, "connected")) {
-                      rpt_vstring(d1, "DRM reports the monitor status is %s.", drm_status);
-                   }
-                }
+                // Tested before the DRM attributes: they exist for any DRM connector,
+                // so a busy display would otherwise never get the hints below.
                 // else if ( curinfo->flags & I2C_BUS_BUSY) {
                 else if ( dref->dispno == DISPNO_BUSY) {
                    rpt_label(d1, "I2C device is busy");
@@ -373,6 +364,17 @@ ddc_report_display_by_dref(Display_Ref * dref, int depth) {
 // #ifndef I2C_IO_IOCTL_ONLY
                    msg = "Try using option --force-slave-address";
 // #endif
+                }
+                else if (drm_dpms || drm_status || drm_enabled) {
+                   if (drm_dpms && !streq(drm_dpms,"On")) {
+                      rpt_vstring(d1, "DRM reports the monitor is in a DPMS sleep state (%s).", drm_dpms);
+                   }
+                   if (drm_enabled && !streq(drm_enabled,"enabled")) {
+                      rpt_vstring(d1, "DRM reports the monitor is %s.", drm_enabled);
+                   }
+                   if (drm_status && !streq(drm_status, "connected")) {
+                      rpt_vstring(d1, "DRM reports the monitor status is %s.", drm_status);
+                   }
                 }
             }
          }
