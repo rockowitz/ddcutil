@@ -2,7 +2,8 @@
  *
  *  Standalone unit tests for src/util/simple_ini_file.c: loading an INI file
  *  (validating section/key pairs against an allowed list), retrieving values
- *  case-insensitively, and the -ENOENT result for a missing file.
+ *  case-insensitively, '#' comment handling, and the -ENOENT result for a
+ *  missing file.
  *
  *  Prints one line per failing check and a summary; exit status is 0 if all
  *  checks pass, 1 otherwise.
@@ -99,6 +100,30 @@ int main(int argc, char ** argv) {
    ini_file_free(parsed);
    g_ptr_array_free(errs, TRUE);
    unlink(path);
+
+   // '#' begins a comment only at the start of a word and outside quotes
+   const char * ini3 =
+      "# full line comment\n"
+      "[sa]   # comment after section header\n"
+      "k1 = --model AB#12 # trailing comment\n"
+      "k2 = \"x #y\" 'p #q' r\\ #s #t\n"
+      "[sb]\n"
+      "kx = #entire value is a comment\n";
+   char path3[64];
+   write_tmpfile(path3, ini3);
+   Parsed_Ini_File * parsed3 = NULL;
+   GPtrArray * errs3 = g_ptr_array_new_with_free_func(g_free);
+   int rc3 = ini_file_load(path3, valid, validct, errs3, &parsed3);
+   CK_INT(rc3, 0);
+   CK_INT(errs3->len, 0);
+   if (parsed3) {
+      CK_STR(ini_file_get_value(parsed3, "sa", "k1"), "--model AB#12");
+      CK_STR(ini_file_get_value(parsed3, "sa", "k2"), "\"x #y\" 'p #q' r\\ #s");
+      CK_STR(ini_file_get_value(parsed3, "sb", "kx"), "");
+      ini_file_free(parsed3);
+   }
+   g_ptr_array_free(errs3, TRUE);
+   unlink(path3);
 
    // a nonexistent file -> -ENOENT
    Parsed_Ini_File * parsed2 = NULL;

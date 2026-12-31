@@ -27,6 +27,47 @@
 
 #include "simple_ini_file.h"
 
+/** Terminates a line at the start of a trailing comment, if any.
+ *
+ *  As in the shell, a '#' begins a comment only at the start of a word,
+ *  i.e. at the start of the line or following whitespace, and not when
+ *  it is within single or double quotes or escaped by a backslash.
+ *  A value can therefore contain '#', e.g. in a model name or serial number.
+ *
+ *  @param  s  line to modify in place
+ */
+static
+void strip_trailing_comment(char * s) {
+   char quote = '\0';         // closing quote character while within quotes
+   bool word_start = true;
+   for (char * p = s; *p; p++) {
+      if (quote) {
+         if (*p == quote)
+            quote = '\0';
+         else if (*p == '\\' && quote == '"' && p[1])
+            p++;
+         word_start = false;
+      }
+      else if (*p == '\\') {
+         if (p[1])
+            p++;
+         word_start = false;
+      }
+      else if (*p == '\'' || *p == '"') {
+         quote = *p;
+         word_start = false;
+      }
+      else if (*p == '#' && word_start) {
+         *p = '\0';
+         break;
+      }
+      else {
+         word_start = isspace((unsigned char) *p);
+      }
+   }
+}
+
+
 static
 bool is_comment(char * s) {
    bool debug = false;
@@ -252,11 +293,8 @@ int ini_file_load(
          char * line = g_ptr_array_index(config_lines, ndx);
          DBGF(debug, "Processing line %d: |%s|", ndx+1, line);
          char * trimmed = trim_in_place(line);
-         char * ptr = strchr(trimmed, '#');
-         if (ptr) {
-            *ptr = '\0';
-            rtrim_in_place(trimmed);
-         }
+         strip_trailing_comment(trimmed);
+         rtrim_in_place(trimmed);
          DBGF(debug, "line=%d. trimmed=|%s|", ndx+1, trimmed);
 
          char * seg_name;
@@ -331,8 +369,6 @@ int ini_file_load(
             error_ct++;
          }
       } // for loop
-      DBGF(debug, "Freeing config_lines");
-      g_ptr_array_free(config_lines, true);
       if (cur_segment)
          free(cur_segment);
       if ( error_ct > 0 ) {
@@ -341,6 +377,7 @@ int ini_file_load(
          ini_file_hash = NULL;
       }
    } // process the lines
+   g_ptr_array_free(config_lines, true);
    // DBGF(true, "(ini_file_load) done");
    if (debug) {
       if (errmsgs && errmsgs->len > 0) {
