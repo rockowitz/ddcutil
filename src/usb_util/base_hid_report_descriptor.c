@@ -121,9 +121,13 @@ static void dump_unit(unsigned int data, unsigned int len)
 #endif
 
 
+// Longest possible result is 105 bytes, e.g. for data 0x88888884:
+// "System: English Rotation, Unit: Degrees^-8*Slug^-8*...*Candela^-8*None^-8"
+#define UNIT_NAME_BUFSZ 120
+
 static char * unit_name_r(unsigned int data, unsigned int len, char * buf, int bufsz)
 {
-   assert(bufsz >= 80);
+   assert(bufsz >= UNIT_NAME_BUFSZ);
 
    char *systems[5] = { "None", "SI Linear", "SI Rotation",
          "English Linear", "English Rotation" };
@@ -151,41 +155,44 @@ static char * unit_name_r(unsigned int data, unsigned int len, char * buf, int b
 
    if (sys > 4) {
       if (sys == 0xf)
-         strcpy(buf, "System: Vendor defined, Unit: (unknown)");
+         snprintf(buf, bufsz, "System: Vendor defined, Unit: (unknown)");
       else
-         strcpy(buf, "System: Reserved, Unit: (unknown)");
+         snprintf(buf, bufsz, "System: Reserved, Unit: (unknown)");
    }
    else {
-      sprintf(buf, "System: %s, Unit: ", systems[sys]);
+      snprintf(buf, bufsz, "System: %s, Unit: ", systems[sys]);
 
       for (i = 1 ; i < len * 2 ; i++) {
          char nibble = data & 0xf;
          data >>= 4;
          if (nibble != 0) {
-            if (earlier_unit++ > 0)
-               strcat(buf, "*");
-            sprintf(buf+strlen(buf), "%s", units[sys][i]);
+            int used = strlen(buf);
+            snprintf(buf+used, bufsz-used, "%s%s",
+                     (earlier_unit++ > 0) ? "*" : "", units[sys][i]);
             if (nibble != 1) {
                /* This is a _signed_ nibble(!) */
 
                int val = nibble & 0x7;
                if (nibble & 0x08)
                   val = -((0x7 & ~val) + 1);
-               sprintf(buf+strlen(buf), "^%d", val);
+               used = strlen(buf);
+               snprintf(buf+used, bufsz-used, "^%d", val);
             }
          }
       }
    }
-   if (earlier_unit == 0)
-      strcat(buf, "(None)");
+   if (earlier_unit == 0) {
+      int used = strlen(buf);
+      snprintf(buf+used, bufsz-used, "(None)");
+   }
 
    return buf;
 }
 
 
 static char * unit_name(unsigned int data, unsigned int len) {
-   static char buf[80];
-   return unit_name_r(data, len, buf, 80);
+   static char buf[UNIT_NAME_BUFSZ];
+   return unit_name_r(data, len, buf, UNIT_NAME_BUFSZ);
 }
 
 
