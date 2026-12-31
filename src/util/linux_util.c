@@ -248,6 +248,19 @@ static bool find_module_ko(const char * module_name) {
 }
 
 
+/** Checks whether a file name is that of a given module, allowing for a
+ *  further extension, e.g. "i2c-dev.ko" or "i2c-dev.ko.xz" for "i2c-dev.ko".
+ *
+ *  @param  base      file name, without directory
+ *  @param  ko_name   module name with extension ".ko"
+ *  @return true if the file name is that of the module
+ */
+static bool is_module_file_name(const char * base, const char * ko_name) {
+   size_t len = strlen(ko_name);
+   return strncmp(base, ko_name, len) == 0 && (base[len] == '\0' || base[len] == '.');
+}
+
+
 /** Examines file /lib/modules/<kernel release>/modules/builtin to determine
  *  whether a module is built into the kernel.
  *
@@ -311,7 +324,15 @@ bool is_module_built_in(const char * module_name) {
        fprintf(stderr, "Assuming module %s is not built in to kernel\n", module_name);
     }
     else {
-       found = (lines->len == 1);
+       // The filter matches substrings, e.g. "dev.ko" in ".../i2c-dev.ko".
+       // Require that the file name be exactly the module name.
+       for (guint ndx = 0; ndx < lines->len && !found; ndx++) {
+          const char * line = g_ptr_array_index(lines, ndx);
+          const char * slash = strrchr(line, '/');
+          const char * base = (slash) ? slash+1 : line;
+          found = is_module_file_name(base, module_name1) ||
+                  is_module_file_name(base, module_name2);
+       }
     }
     g_ptr_array_free(lines, true);
 #endif
@@ -678,7 +699,8 @@ static void fatal_signal_handler(int sig, siginfo_t *info, void *ucontext) {
  *  handler was in place.
  *
  *  Called during initialization of both the command line program and the
- *  shared library.
+ *  shared library.  A repeated call leaves a signal whose handler is already
+ *  installed unchanged.
  */
 void install_fatal_signal_handlers(void) {
    struct sigaction sa;
@@ -688,7 +710,14 @@ void install_fatal_signal_handlers(void) {
    sigemptyset(&sa.sa_mask);
 
    for (unsigned int ndx = 0; ndx < ARRAY_SIZE(fatal_signals); ndx++) {
-      sigaction(fatal_signals[ndx], NULL, &old_fatal_actions[ndx]);
+      struct sigaction cur;
+      sigaction(fatal_signals[ndx], NULL, &cur);
+      // If already installed, e.g. by a repeated initialization, keep the
+      // saved disposition.  Saving our own handler as the one to chain to
+      // would make it call itself.
+      if ( (cur.sa_flags & SA_SIGINFO) && cur.sa_sigaction == fatal_signal_handler )
+         continue;
+      old_fatal_actions[ndx] = cur;
       sigaction(fatal_signals[ndx], &sa, NULL);
    }
 }
