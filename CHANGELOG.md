@@ -564,6 +564,9 @@ The released library file is libddcutil.so.5.6.3.
 - If **ddca_init2()** was called again after it failed, a second thread was
   started to watch for sleep events, so each event was handled twice, and a
   fatal signal could recurse until the stack overflowed.
+- After **ddca_set_display_sleep_multiplier()**, or **ddca_set_sleep_multiplier()**
+  with a display open, DDC operations on the display used freed memory, which
+  could cause a segmentation fault.
 
 ### Building
 
