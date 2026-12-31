@@ -799,7 +799,7 @@ usb_is_valid_display_ref(Display_Ref * dref, bool emit_error_msg) {
 void
 usb_show_active_display_by_dref(Display_Ref * dref, int depth) {
    bool debug = false;
-   DBGTRC(debug, TRACE_GROUP, "dref = %s", dref_repr_t(dref) );
+   DBGTRC_STARTING(debug, TRACE_GROUP, "dref = %s", dref_repr_t(dref) );
    DDCA_Output_Level output_level = get_output_level();
    rpt_vstring(depth, "USB bus:device:      %d:%d", dref->usb_bus, dref->usb_device);
 
