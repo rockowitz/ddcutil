@@ -174,7 +174,9 @@ report_gamma_capabilities(
    case 0xfa:
       gamma_mode = gspecific_presets;
       bypass_supported = (bytes[2] == 0xfb) ? false : true;
-      if (byte_ct < 4) {
+      // the value list comes from the monitor, so it can be longer than
+      // the 256 distinct values specific_gammas can hold
+      if (byte_ct < 4 || byte_ct - 3 > sizeof(specific_gammas)) {
          invalid_gamma_desc = true;
       }
       else {
