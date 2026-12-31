@@ -400,6 +400,18 @@ minor bug fixes for specific situations.
   terminal.  The condition is now only written to the system log.
 - Possible use of freed memory when the capabilities of two displays of the
   same model were read concurrently in different threads.
+- A capabilities string listing more than 256 specific gamma presets for
+  feature x72 caused a stack buffer overflow when the capabilities were
+  reported.  Such a gamma descriptor is now reported as invalid.
+- Command **getvcp**: the value of a user defined XNC (extended
+  non-continuous) feature without a value table was shown without its SH
+  byte.
+- Command **getvcp**: the end of a value was cut off if the feature name was
+  longer than 30 characters, e.g. for features xA4 and xC4 or a user defined
+  feature with a long name.
+- Command **vcpinfo**: option ***--mccs*** was ignored when selecting the
+  features in a feature subset, e.g. **vcpinfo scont --mccs 2.2** listed
+  features that are not standard continuous in MCCS 2.2.
 
 ### Shared Library
 
