@@ -129,14 +129,14 @@ test_continuous_value(
    ddca_reset_stats();
 
    bool create_default_if_not_found = false;
-   DDCA_Feature_Metadata* info;
+   DDCA_Feature_Metadata* info = NULL;   // freed at bye even if the get fails
    ddcrc = ddca_get_feature_metadata_by_dh(
            feature_code,
            dh,
            create_default_if_not_found,
            &info);
    if (ddcrc != 0) {
-      DDC_ERRMSG("ddca_get_feature_metadata_by_display", ddcrc);
+      DDC_ERRMSG("ddca_get_feature_metadata_by_dh", ddcrc);
       goto bye;
    }
    if ( !(info->feature_flags & DDCA_CONT) ) {
@@ -206,7 +206,7 @@ show_simple_nc_feature_value_by_table(
           feature_value,
           &feature_value_name);
     if (rc != 0) {
-       DDC_ERRMSG("ddca_get_nc_feature_value_name_by_table", rc);
+       DDC_ERRMSG("ddca_get_simple_nc_feature_value_name_by_table", rc);
        printf("Unable to get interpretation of value 0x%02x\n",  feature_value);
        printf("Current value: 0x%02x\n", feature_value);
        ok = false;
@@ -234,14 +234,14 @@ test_simple_nc_value(
     DDCA_Status ddcrc;
     bool ok = false;
 
-    DDCA_Feature_Metadata* info;
+    DDCA_Feature_Metadata* info = NULL;   // freed at bye even if the get fails
     ddcrc = ddca_get_feature_metadata_by_dh(
             feature_code,
             dh,
             false,              // create_default_if_not_found
             &info);
     if (ddcrc != 0) {
-       DDC_ERRMSG("ddca_get_feature_metadata_by_display", ddcrc);
+       DDC_ERRMSG("ddca_get_feature_metadata_by_dh", ddcrc);
        goto bye;
     }
     // Issue: currently synthesized values are Complex-Continuous, synthesized
@@ -310,14 +310,14 @@ test_complex_nc_value(
     DDCA_Status ddcrc;
     bool ok = false;
 
-    DDCA_Feature_Metadata* info;
+    DDCA_Feature_Metadata* info = NULL;   // freed at bye even if the get fails
     ddcrc = ddca_get_feature_metadata_by_dh(
            feature_code,
             dh,              // feature info can be MCCS version dependent
             false,           // create_default_if_not_found
             &info);
     if (ddcrc != 0) {
-       DDC_ERRMSG("ddca_get_feature_metadata_by_display", ddcrc);
+       DDC_ERRMSG("ddca_get_feature_metadata_by_dh", ddcrc);
        goto bye;
     }
     assert(info->feature_flags & (DDCA_COMPLEX_NC|DDCA_NC_CONT));
@@ -328,7 +328,7 @@ test_complex_nc_value(
             feature_code,
             &valrec);
     if (ddcrc != 0) {
-       DDC_ERRMSG("ddca_non_table_vcp_value", ddcrc);
+       DDC_ERRMSG("ddca_get_non_table_vcp_value", ddcrc);
        goto bye;
     }
 
@@ -346,7 +346,7 @@ test_complex_nc_value(
                 &valrec,
                 &formatted_value);
     if (ddcrc != 0) {
-       DDC_ERRMSG("ddca_format_non_table_vcp_value", ddcrc);
+       DDC_ERRMSG("ddca_format_non_table_vcp_value_by_dref", ddcrc);
        goto bye;
     }
     printf("Formatted value: %s\n", formatted_value);
@@ -403,7 +403,7 @@ main(int argc, char** argv) {
       // printf("Open display reference %s, creating a display handle...\n", ddca_dref_repr(dref));
       rc = ddca_open_display2(dref, false, &dh);
       if (rc != 0) {
-         DDC_ERRMSG("ddca_open_display", rc);
+         DDC_ERRMSG("ddca_open_display2", rc);
          continue;
       }
       printf("Opened display handle: %s\n", ddca_dh_repr(dh));

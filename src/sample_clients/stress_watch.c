@@ -108,21 +108,23 @@ static void * worker(void * arg) {
 
       case 3: {   // open a display, read brightness, close
          DDCA_Display_Ref * drefs = NULL;
-         if (ddca_get_display_refs(false, &drefs) == 0 && drefs && drefs[0]) {
-            // pick a pseudo-random dref from the null-terminated array
-            int n = 0;
-            while (drefs[n]) n++;
-            DDCA_Display_Ref dref = drefs[rand_r(&seed) % n];
-            DDCA_Display_Handle dh = NULL;
-            if (ddca_open_display2(dref, false, &dh) == 0 && dh) {
-               DDCA_Non_Table_Vcp_Value valrec;
-               ddca_get_non_table_vcp_value(dh, 0x10, &valrec);  // brightness
-               ddca_close_display(dh);
+         if (ddca_get_display_refs(false, &drefs) == 0 && drefs) {
+            if (drefs[0]) {
+               // pick a pseudo-random dref from the null-terminated array
+               int n = 0;
+               while (drefs[n]) n++;
+               DDCA_Display_Ref dref = drefs[rand_r(&seed) % n];
+               DDCA_Display_Handle dh = NULL;
+               if (ddca_open_display2(dref, false, &dh) == 0 && dh) {
+                  DDCA_Non_Table_Vcp_Value valrec;
+                  ddca_get_non_table_vcp_value(dh, 0x10, &valrec);  // brightness
+                  ddca_close_display(dh);
+               }
+               else {
+                  atomic_fetch_add(&open_fail_count, 1);
+               }
             }
-            else {
-               atomic_fetch_add(&open_fail_count, 1);
-            }
-            free(drefs);
+            free(drefs);   // also when the list is empty
          }
          break;
       }
@@ -176,6 +178,12 @@ int main(int argc, char ** argv) {
    if (rc != 0) {
       fprintf(stderr, "ddca_init2() failed: %d (%s)\n", rc, ddca_rc_name(rc));
       return 1;
+   }
+
+   if (infomsgs) {   // null terminated list, owned by the caller
+      for (int ndx = 0; infomsgs[ndx]; ndx++)
+         free(infomsgs[ndx]);
+      free(infomsgs);
    }
 
    rc = ddca_register_display_status_callback(status_callback);

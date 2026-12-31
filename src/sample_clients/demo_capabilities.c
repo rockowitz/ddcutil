@@ -1,6 +1,6 @@
 // demo_capabilities.c - Query capabilities string
 
-// Copyright (C) 2014-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <assert.h>
@@ -29,7 +29,7 @@
  * Returns:      display handle of first detected display,
  *               NULL if not found or can't be opened
  */
-DDCA_Display_Handle * open_first_display_by_dispno() {
+DDCA_Display_Handle open_first_display_by_dispno() {
    printf("Opening display 1...\n");
    DDCA_Display_Identifier did;
    DDCA_Display_Ref        dref;
@@ -39,12 +39,12 @@ DDCA_Display_Handle * open_first_display_by_dispno() {
    DDCA_Status rc = ddca_get_display_ref(did, &dref);
    ddca_free_display_identifier(did);
    if (rc != 0) {
-      DDC_ERRMSG("ddca_create_display_ref", rc);
+      DDC_ERRMSG("ddca_get_display_ref", rc);
    }
    else {
       rc = ddca_open_display2(dref, false, &dh);
       if (rc != 0) {
-         DDC_ERRMSG("ddca_open_display", rc);
+         DDC_ERRMSG("ddca_open_display2", rc);
       }
       else {
          printf("Opened display handle: %s\n", ddca_dh_repr(dh));

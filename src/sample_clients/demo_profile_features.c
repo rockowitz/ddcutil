@@ -35,7 +35,7 @@ DDCA_Display_Ref  get_dref_by_dispno(int dispno) {
    ddca_create_dispno_display_identifier(dispno, &did);     // always succeeds
    DDCA_Status rc = ddca_get_display_ref(did, &dref);
    if (rc != 0) {
-      DDC_ERRMSG("ddca_create_display_ref", rc);
+      DDC_ERRMSG("ddca_get_display_ref", rc);
    }
    ddca_free_display_identifier(did);
    return dref;
@@ -73,7 +73,7 @@ demo_get_set_profile_related_values(
    // printf("Open display reference %s, creating a display handle...\n", ddca_dref_repr(dref));
     ddcrc = ddca_open_display2(dref, false, &dh);
     if (ddcrc != 0) {
-       DDC_ERRMSG("ddca_open_display", ddcrc);
+       DDC_ERRMSG("ddca_open_display2", ddcrc);
        goto bye;
     }
     printf("Opened display handle: %s\n", ddca_dh_repr(dh));

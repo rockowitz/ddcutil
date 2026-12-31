@@ -39,7 +39,7 @@ DDCA_Display_Ref  get_dref_by_dispno(int dispno) {
 
    ddca_create_dispno_display_identifier(dispno, &did);     // always succeeds
    DDCA_Status rc = ddca_get_display_ref(did, &dref);
-   report_ddcrc_error(rc, "ddca_create_display_ref", __func__);
+   report_ddcrc_error(rc, "ddca_get_display_ref", __func__);
    assert( (rc==0 && dref) || (rc!=0 && !dref));
    ddca_free_display_identifier(did);
    return dref;
@@ -79,7 +79,7 @@ void demo_feature_lists_for_dref(DDCA_Display_Ref dref) {
          dref,
          false,               // exclude table features
          &vcplist2);
-   assert_ddcrc_ok(ddcrc, "ddca_get_feature_list",__func__);        // this is sample code
+   assert_ddcrc_ok(ddcrc, "ddca_get_feature_list_by_dref",__func__);        // this is sample code
 
    printf("\nFeatures in feature set COLOR:\n   ");
    for (int ndx = 0; ndx < 256; ndx++) {

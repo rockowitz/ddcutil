@@ -3,7 +3,7 @@
  * Query VCP feature information and capabilities string
  */
 
-// Copyright (C) 2014-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <assert.h>
@@ -139,7 +139,7 @@ void test_single_feature_info(
       printf("\nUnable to retrieve version sensitive metadata for VCP Feature 0x%02x, MCCS version %d.%d\n",
              feature_code, vspec.major, vspec.minor);
       // printf("ddca_get_feature_info_by_vcp_version() returned
-      DDC_ERRMSG("ddca_get_feature_info_by_vcp_version", rc);
+      DDC_ERRMSG("ddca_get_feature_metadata_by_vspec", rc);
    }
    else {
       if (metadata->feature_flags & DDCA_SYNTHETIC) {

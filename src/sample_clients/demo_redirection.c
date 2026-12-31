@@ -4,7 +4,7 @@
  * redirecting and capturing program output.
  */
 
-// Copyright (C) 2018-2025 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2018-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <assert.h>
@@ -33,7 +33,7 @@ void capture_output_using_basic_functions() {
    printf("\nCapturing output to in core buffer using basic API functions..\n");
 
    size_t size;
-   char * ptr;
+   char * ptr = NULL;
    // Alternatively, use fmemopen() to use a pre-allocated in-memory buffer
    // or fopen() to open a file.
    FILE * f = open_memstream(&ptr, &size);
@@ -52,8 +52,8 @@ void capture_output_using_basic_functions() {
       goto bye;
    }
 
-   // size does not include trailing null appended by fmemopen()
-   printf("Size after writing to buffer: %zd\n", size);
+   // size does not include trailing null appended by open_memstream()
+   printf("Size after writing to buffer: %zu\n", size);
    ddca_set_fout_to_default();
    // must copy data before closing buffer
    char * result = strdup(ptr);
@@ -62,12 +62,14 @@ void capture_output_using_basic_functions() {
    free(result);
 
 bye:
+   ddca_set_fout_to_default();   // in case of fflush() failure, before f is closed
    if (f) {
       rc = fclose(f);
       if (rc < 0) {
          perror("Error closing in core buffer");
       }
    }
+   free(ptr);   // buffer allocated by open_memstream(), caller frees after fclose()
 }
 
 

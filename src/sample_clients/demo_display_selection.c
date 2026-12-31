@@ -3,7 +3,7 @@
  * This file contains detailed examples of display selection.
  */
 
-// Copyright (C) 2017-2019 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2017-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 
@@ -40,10 +40,10 @@ DDCA_Display_Ref display_selection_using_display_detection(bool include_invalid_
 
    DDCA_Output_Level saved_output_level = ddca_set_output_level(DDCA_OL_NORMAL);
    // A similar function that hooks directly into the "ddcutil detect" command.
-   printf("\n   Calling ddca_report_active_displays()...\n");
+   printf("\n   Calling ddca_report_displays()...\n");
    // Note that ddca_set_output_level() affects detail shown:
    int displayct = ddca_report_displays(include_invalid_displays, 2);
-   printf("   ddca_report_active_displays() found %d displays\n", displayct);
+   printf("   ddca_report_displays() found %d displays\n", displayct);
 
    printf("\n   Calling ddca_report_display_by_dref() for each dlist entry...\n");
    for (int ndx = 0; ndx < dlist->ct; ndx++) {
@@ -156,7 +156,7 @@ void demo_use_display_ref(DDCA_Display_Ref dref) {
    printf("\nOpen the display reference, creating a display handle...\n");
    rc = ddca_open_display2(dref, false, &dh);
    if (rc != 0) {
-      DDC_ERRMSG("ddca_open_display", rc);
+      DDC_ERRMSG("ddca_open_display2", rc);
    }
    else {
       printf("   display handle: %s\n",  ddca_dh_repr(dh));
@@ -164,7 +164,7 @@ void demo_use_display_ref(DDCA_Display_Ref dref) {
       DDCA_MCCS_Version_Spec vspec;
       rc = ddca_get_mccs_version_by_dh(dh, &vspec);
       if (rc != 0) {
-         DDC_ERRMSG("ddca_get_mccs_version_spec", rc);
+         DDC_ERRMSG("ddca_get_mccs_version_by_dh", rc);
       }
       else {
          printf("VCP version: %d.%d\n", vspec.major, vspec.minor);

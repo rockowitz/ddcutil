@@ -21,6 +21,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -32,8 +33,9 @@
 #include "public/ddcutil_types.h"
 
 static volatile sig_atomic_t stop_requested = false;
-static int      event_ct           = 0;
-static uint64_t first_event_nanos  = 0;
+// Each callback invocation runs in its own thread, so these are atomic
+static atomic_int       event_ct           = 0;
+static _Atomic uint64_t first_event_nanos  = 0;
 
 
 static void sigint_handler(int signum) {
@@ -123,14 +125,14 @@ static void display_status_callback(DDCA_Display_Status_Event event) {
    char path_buf[40];
    char flag_buf[40];
 
-   if (first_event_nanos == 0)
-      first_event_nanos = event.timestamp_nanos;
-   double elapsed_sec = (event.timestamp_nanos - first_event_nanos) / (1000.0 * 1000.0 * 1000.0);
+   uint64_t unset = 0;
+   atomic_compare_exchange_strong(&first_event_nanos, &unset, event.timestamp_nanos);
+   double elapsed_sec = (event.timestamp_nanos - atomic_load(&first_event_nanos)) / (1000.0 * 1000.0 * 1000.0);
 
-   event_ct++;
+   int this_event = atomic_fetch_add(&event_ct, 1) + 1;
    printf("[%8.3f] event %d: %-32s %-16s connector: %-16s dref: %p  flags: %s\n",
           elapsed_sec,
-          event_ct,
+          this_event,
           ddca_display_event_type_name(event.event_type),
           io_path_description(event.io_path, path_buf, sizeof(path_buf)),
           (event.connector_name[0]) ? event.connector_name : "(none)",
@@ -217,7 +219,7 @@ int main(int argc, char** argv) {
    for (int ndx = 0; ndx < watch_seconds && !stop_requested; ndx++)
       sleep(1);
 
-   printf("\n%d event(s) reported\n", event_ct);
+   printf("\n%d event(s) reported\n", atomic_load(&event_ct));
 
    ddca_stop_watch_displays(true);
    ddca_unregister_display_status_callback(display_status_callback);
