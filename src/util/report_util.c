@@ -311,11 +311,11 @@ bool xrpt_trc_to_syslog = false;
  */
 void xrpt_nl(Byte opts) {
    if (opts & XRPT_TRC) {
-      // it's a trace msg, send to trace destinations
+      // it's a trace msg, send to trace destinations, as in xrpt_label_collect()
       if (!xrpt_trc_to_syslog_only) {
          f0printf(rpt_cur_output_dest(), "\n");
       }
-      else if (xrpt_trc_to_syslog) {
+      if (xrpt_trc_to_syslog) {
          syslog(LOG_DEBUG, "\n");
       }
    }
@@ -722,7 +722,7 @@ void rpt_g_ptr_array(int depth, GPtrArray * strings) {
  * @param  strings pointer to GPtrArray of strings
  */
 void drpt_g_ptr_array(int depth, GPtrArray * strings) {
-      xrpt_g_ptr_array(XRPT_RPT, depth, strings);
+      xrpt_g_ptr_array(XRPT_TRC, depth, strings);
 }
 
 
@@ -910,8 +910,8 @@ void rpt_bool(char * name, char * info, bool val, int depth) {
  * @param depth logical indentation depth
  */
 void rpt_int(char * name, char * info, int val, int depth) {
-   char buf[10];
-   snprintf(buf, 9, "%d", val);
+   char buf[16];
+   snprintf(buf, sizeof(buf), "%d", val);
    rpt_str(name, info, buf, depth);
 }
 
@@ -930,8 +930,8 @@ void rpt_int(char * name, char * info, int val, int depth) {
  * @param depth logical indentation depth
  */
 void rpt_unsigned(char * name, char * info, int val, int depth) {
-   char buf[10];
-   snprintf(buf, 9, "%u", val);
+   char buf[16];
+   snprintf(buf, sizeof(buf), "%u", val);
    rpt_str(name, info, buf, depth);
 }
 
@@ -1031,17 +1031,11 @@ void rpt_bytes_as_hex(
         bool     hex_prefix_flag,
         int      depth) {
    // printf("(%s) bytes=%p, ct=%d\n", __func__, bytes, ct);
-   int bufsz = 2*ct + 1;
-   bufsz++;   // hack
-   if (hex_prefix_flag)
-      bufsz += 2;
-   char * buf = malloc(bufsz);
    char * hex_prefix = (hex_prefix_flag) ? "0x"  : "";
-   char * hs = hexstring(bytes, ct);
-
-   snprintf(buf, bufsz-1, "%s%s", hex_prefix, hs);
+   char * hs = hexstring(bytes, ct);      // 3 characters per byte
+   char * buf = g_strdup_printf("%s%s", hex_prefix, hs);
    rpt_str(name, info, buf, depth);
-   free(buf);
+   g_free(buf);
    free(hs);
 }
 
@@ -1159,10 +1153,11 @@ void rpt_ifval2(char*           name,
                Flag_Dictionary* p_dict,
                int              depth)
 {
-   char buf[1000];
-   buf[0] = '\0';
-   snprintf(buf, 7, "0x%04x", val);
-   char_buf_append(buf, sizeof(buf), " - ");
-   flag_val_to_string_using_dictionary(val, p_flag_name_set, p_dict, buf, sizeof(buf));
+   // flag_val_to_string_using_dictionary() starts its buffer afresh,
+   // so the hex value is prefixed afterward
+   char flags_buf[1000];
+   flag_val_to_string_using_dictionary(val, p_flag_name_set, p_dict, flags_buf, sizeof(flags_buf));
+   char buf[1020];
+   snprintf(buf, sizeof(buf), "0x%04x - %s", val, flags_buf);
    rpt_str(name, info, buf, depth);
 }
