@@ -456,17 +456,44 @@ create_vcp_feature_set(
 
 
 
-Dyn_Feature_Set *
-dyn_create_feature_set(
+/** Gets the metadata for a feature, using the display's MCCS version if
+ *  there is a display, otherwise the specified version.
+ */
+static Display_Feature_Metadata *
+get_feature_metadata_by_dref_or_vspec(
+      DDCA_Vcp_Feature_Code  feature_code,
+      Display_Ref *          dref,
+      DDCA_MCCS_Version_Spec vspec,      // used only if dref == NULL
+      bool                   check_udf,
+      bool                   with_default)
+{
+   return (dref)
+      ? dyn_get_feature_metadata_by_dref(feature_code, dref, check_udf, with_default)
+      : dyn_get_feature_metadata_by_dfr_and_vspec_dfm(feature_code, NULL, vspec, with_default);
+}
+
+
+/** Creates a feature set.
+ *
+ *  @param subset_id          feature subset
+ *  @param display_ref        display reference, may be NULL
+ *  @param vspec              MCCS version to use if display_ref is NULL
+ *  @param feature_set_flags  flags controlling feature selection
+ *  @return feature set
+ */
+static Dyn_Feature_Set *
+dyn_create_feature_set0(
       VCP_Feature_Subset     subset_id,
       Display_Ref *          display_ref,
+      DDCA_MCCS_Version_Spec vspec,
       Feature_Set_Flags      feature_set_flags)
 {
    bool debug = false;
-   DBGTRC_STARTING(debug, TRACE_GROUP, "subset_id=%d - %s, dref=%s, feature_setflags=0x%02x - %s",
+   DBGTRC_STARTING(debug, TRACE_GROUP, "subset_id=%d - %s, dref=%s, vspec=%d.%d, feature_setflags=0x%02x - %s",
                   subset_id,
                   feature_subset_name(subset_id),
                   dref_repr_t(display_ref),
+                  vspec.major, vspec.minor,
                   feature_set_flags,
                   feature_set_flag_names_t(feature_set_flags));
 
@@ -535,9 +562,10 @@ dyn_create_feature_set(
           // n. this is a pointer into permanent data structures, should not be freed:
           //VCP_Feature_Table_Entry* vcp_entry = vcp_find_feature_by_hexid(id);
 
-          Display_Feature_Metadata * dfm = dyn_get_feature_metadata_by_dref(
+          Display_Feature_Metadata * dfm = get_feature_metadata_by_dref_or_vspec(
                                               feature_code,
                                               dref,
+                                              vspec,
                                               feature_set_flags & FSF_CHECK_UDF,
                                               true);    // with_default
           assert(dfm); // avoid bogus warning re need to test for null value
@@ -585,9 +613,10 @@ dyn_create_feature_set(
                                               SBOOL(exclude_table_features));
        }
        for (int feature_code = 0; feature_code < 256; feature_code++) {
-          Display_Feature_Metadata * dfm = dyn_get_feature_metadata_by_dref(
+          Display_Feature_Metadata * dfm = get_feature_metadata_by_dref_or_vspec(
                                               feature_code,
                                               dref,
+                                              vspec,
                                               feature_set_flags & FSF_CHECK_UDF,
                                               false);    // with_default
           if (dfm) {
@@ -613,6 +642,16 @@ dyn_create_feature_set(
     if (debug && result)
           dbgrpt_dyn_feature_set(result, false, 1);
     return result;
+}
+
+
+Dyn_Feature_Set *
+dyn_create_feature_set(
+      VCP_Feature_Subset     subset_id,
+      Display_Ref *          display_ref,
+      Feature_Set_Flags      feature_set_flags)
+{
+   return dyn_create_feature_set0(subset_id, display_ref, DDCA_VSPEC_UNKNOWN, feature_set_flags);
 }
 
 
@@ -656,10 +695,10 @@ create_dyn_feature_set_from_feature_set_ref(
        while ( (feature_code = bs256_iter_next(iter)) >= 0 ) {
           Byte hexid = (Byte) feature_code;
           // Display_Feature_Metadata * vcp_entry = vcp_find_feature_by_hexid_w_default(hexid);
-          Display_Feature_Metadata * dfm_entry = dyn_get_feature_metadata_by_dref(
+          Display_Feature_Metadata * dfm_entry = dyn_get_feature_metadata_by_dfr_and_vspec_dfm(
                                               hexid,
-                                              NULL,
-                                              flags & FSF_CHECK_UDF,
+                                              NULL,     // no dfr
+                                              vcp_version,
                                               true);    // with_default
           assert(dfm_entry);  // avoid bogus warning about possible null value
           g_ptr_array_add(fset->members_dfm, dfm_entry);
@@ -667,7 +706,7 @@ create_dyn_feature_set_from_feature_set_ref(
        bs256_iter_free(iter);
     }
     else {
-       fset = dyn_create_feature_set(fsref->subset, NULL, flags);
+       fset = dyn_create_feature_set0(fsref->subset, NULL, vcp_version, flags);
     }
 
     DBGTRC_DONE(debug, TRACE_GROUP, "Returning fset %p", fset);
@@ -860,7 +899,7 @@ dyn_create_feature_set_from_feature_set_ref2(
 
 
 void init_dyn_feature_set() {
-   RTTI_ADD_FUNC(dyn_create_feature_set);
+   RTTI_ADD_FUNC(dyn_create_feature_set0);
    RTTI_ADD_FUNC(dyn_create_feature_set1);
    RTTI_ADD_FUNC(test_show_feature);
    RTTI_ADD_FUNC(create_vcp_feature_set);
