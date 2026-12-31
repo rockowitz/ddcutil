@@ -108,7 +108,8 @@ load_persistent_capabilities_file(GHashTable** capabilities_hash_loc) {
          char * data_file_name = capabilities_cache_file_name();
          DBGTRC_NOPREFIX(debug, TRACE_GROUP, "data_file_name: %s", data_file_name);
          if (!data_file_name) {
-            SEVEREMSG("Unable to determine capabilities cache file name");
+            // e.g. neither HOME nor XDG_CACHE_HOME is set; not worth a terminal message
+            DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Unable to determine capabilities cache file name");
             DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "Unable to determine capabilities cache file name");
             errs = ERRINFO_NEW(-ENOENT, "Unable to determine capabilities cache file name");
             goto bye;
@@ -163,7 +164,8 @@ static void save_persistent_capabilities_file() {
 
    if (capabilities_cache_enabled) {
       if (!data_file_name) {
-         SEVEREMSG("Cannot determine capabilities cache file name");
+         // e.g. neither HOME nor XDG_CACHE_HOME is set; not worth a terminal message
+         DBGTRC_NOPREFIX(debug, TRACE_GROUP, "Cannot determine capabilities cache file name");
          DECORATED_SYSLOG(DDCA_SYSLOG_ERROR, "Cannot determine capabilities cache file name");
          goto bye1;
       }
