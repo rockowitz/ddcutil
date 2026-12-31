@@ -892,11 +892,14 @@ vcp_format_feature_detail(
    }
    else {        // TABLE_VCP_CALL
       DBGMSF(debug, "DDCA_TABLE_VCP_VALUE");
+      Buffer * table_value =
+            buffer_new_with_value(valrec->val.t.bytes, valrec->val.t.bytect, __func__);
       ok = vcp_format_table_feature_detail(
             vfte,
             vcp_version,
-            buffer_new_with_value(valrec->val.t.bytes, valrec->val.t.bytect, __func__),
+            table_value,
             &formatted_data);
+      buffer_free(table_value, __func__);
    }
 
    if (ok) {
