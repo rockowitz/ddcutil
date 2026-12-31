@@ -410,7 +410,7 @@ get_version_specific_sl_values(
    else if (vcp_version.major == 2 && vcp_version.minor >= 2)
       result = vfte->v22_sl_values;
 
-   if (!result && (vcp_version.major >= 3 || (vcp_version.major == 2 && vcp_version.minor == 1)) )
+   if (!result && (vcp_version.major >= 3 || (vcp_version.major == 2 && vcp_version.minor >= 1)) )
          result = vfte->v21_sl_values;
 
    if (!result)
