@@ -53,26 +53,11 @@ typedef unsigned char Byte;
  * strndup() etc., does not have a return value, so is not a drop-in replacement.
  * However, in practice, that return value is not used by callers.
  */
-#ifdef UNUSED
-#define STRLCPY(_dst, _src, _size) \
-do { \
-  memcpy(_dst, _src, MIN((_size)-1,strlen(_src))); \
-  _dst[ MIN((_size)-1,strlen(_src)) ] = '\0'; \
-} while(0)
-#endif
 
 // Alternative that wrappers g_strlcpy() and casts the return value as void
 // so that there is no compiler/coverity warning re ignored return value.
 #define G_STRLCPY(_dst, _src, _size) \
    (void) g_strlcpy(_dst, _src, _size)
-
-#ifdef WRONG
-#define STRLCAT(_dst, _src, _size) \
-do { \
-   strncat(_dst, _src, (_size)-1); \
-  _dst[(_size)-1] = '\0'; \
-} while(0)
-#endif
 
 #define SETCLR_BIT(_flag_var, _bit, _onoff) \
    do { \
