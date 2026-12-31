@@ -385,6 +385,8 @@ minor bug fixes for specific situations.
   **ddcutil** and **libddcutil** initialization failed: "Unable to determine
   dynamic sleep stats file name".  Dynamic sleep statistics are now neither
   restored nor saved in this case.
+- A display disconnected while being reported by command **detect** or
+  API function **ddca_report_displays()** could cause a segfault.
 
 ### Shared Library
 
