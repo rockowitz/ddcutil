@@ -249,10 +249,7 @@ typesafe_control_msg(
    int ret = libusb_control_transfer(
                 dev, requesttype, request, value, idx, bytes, size, timeout);
 
-   if (ret < 0)
-      return -ret;
-   else
-      return ret;
+   return ret;    // < 0 is a libusb error code, not a byte count
 }
 
 #define usb_control_msg    typesafe_control_msg
