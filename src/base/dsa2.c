@@ -448,22 +448,33 @@ free_results_table(Results_Table * rtable) {
    }
 }
 
+/** Reinitializes an existing #Results_Table in place, as by #new_results_table(),
+ *  so that pointers to it, e.g. pdd->dsa2_data, remain valid.
+ *
+ *  @param rtable  pointer to table instance to reinitialize
+ */
+static void
+reinit_results_table(Results_Table * rtable) {
+   Results_Table * fresh = new_results_table(rtable->busno);
+   Circular_Invocation_Result_Buffer * old_values = rtable->recent_values;
+   *rtable = *fresh;
+   fresh->recent_values = old_values;
+   free_results_table(fresh);
+}
+
+
 void
 dsa2_reset_results_table(int busno, DDCA_Sleep_Multiplier sleep_multiplier)
 {
    // bool debug = false;
-   Results_Table * fresh = new_results_table(busno);
    Results_Table * rtable = results_tables[busno];
    if (rtable) {
       // Reset the existing table in place rather than replace it, since the
       // Per_Display_Data for the bus (pdd->dsa2_data) points to it.
-      Circular_Invocation_Result_Buffer * old_values = rtable->recent_values;
-      *rtable = *fresh;
-      fresh->recent_values = old_values;
-      free_results_table(fresh);
+      reinit_results_table(rtable);
    }
    else {
-      rtable = fresh;
+      rtable = new_results_table(busno);
       results_tables[busno] = rtable;
    }
 
@@ -504,9 +515,12 @@ dsa2_get_results_table_by_busno(int busno, bool create_if_not_found) {
             LOGABLE_MSG(DDCA_SYSLOG_NOTICE,
                "Discarding cached sleep adjustment data for bus /dev/i2c-%d. EDID has changed.", busno);
             DBGTRC_NOPREFIX(debug, TRACE_GROUP, "EDID verification failed. busno=%d", busno);
-            free_results_table(rtable);
-            results_tables[busno] = NULL;
-            rtable = NULL;
+            // Reinitialize in place rather than free, since a Per_Display_Data
+            // may already point to the table, e.g. after a restore on redetect.
+            reinit_results_table(rtable);
+            rtable->cur_retry_loop_step = rtable->cur_step;
+            rtable->state = RTABLE_BUS_DETECTED;
+            rtable->edid_checksum_byte = get_edid_checkbyte(busno);
          }
          else {
             rtable->state |= RTABLE_EDID_VERIFIED;
@@ -1540,9 +1554,22 @@ dsa2_restore_persistent_stats() {
 
    if (!all_ok) {
       for (int ndx = 0; ndx <= I2C_BUS_MAX; ndx++) {
-         if (results_tables[ndx]) {
-            free_results_table(results_tables[ndx]);
-            results_tables[ndx] = NULL;
+         Results_Table * rtable = results_tables[ndx];
+         if (rtable) {
+            if (rtable->state & RTABLE_BUS_DETECTED) {
+               // Restoring on redetect: the Per_Display_Data for the bus
+               // (pdd->dsa2_data) points to the table, so discard the cached
+               // values by reinitializing it in place.
+               Byte edid_checksum_byte = rtable->edid_checksum_byte;
+               reinit_results_table(rtable);
+               rtable->cur_retry_loop_step = rtable->cur_step;
+               rtable->state = RTABLE_BUS_DETECTED;
+               rtable->edid_checksum_byte = edid_checksum_byte;
+            }
+            else {
+               free_results_table(rtable);
+               results_tables[ndx] = NULL;
+            }
          }
       }
    }
