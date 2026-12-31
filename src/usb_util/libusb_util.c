@@ -1,7 +1,7 @@
 /** @file libusb_util.c
  */
 
-// Copyright (C) 2016-2020 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2016-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <glib-2.0/glib.h>
@@ -286,9 +286,6 @@ bool possible_monitor_dev(libusb_device * dev, bool check_forced_monitor, Descri
       printf("(%s) Starting. dev=%p\n", __func__, dev);
    bool result = false;
 
-   struct libusb_config_descriptor *config;
-   libusb_get_config_descriptor(dev, 0, &config);
-
    struct libusb_device_descriptor desc;
     // copies data into struct pointed to by desc, does not allocate:
     int rc = libusb_get_device_descriptor(dev, &desc);
@@ -298,9 +295,16 @@ bool possible_monitor_dev(libusb_device * dev, bool check_forced_monitor, Descri
     }
    dpath.desc = &desc;
    dpath.dev  = dev;
-   result = possible_monitor_config_descriptor(config, dpath);
 
-   libusb_free_config_descriptor(config);
+   struct libusb_config_descriptor *config = NULL;
+   rc = libusb_get_config_descriptor(dev, 0, &config);
+   if (rc < 0) {
+      REPORT_LIBUSB_ERROR_NOEXIT("libusb_get_config_descriptor", rc);
+   }
+   else {
+      result = possible_monitor_config_descriptor(config, dpath);
+      libusb_free_config_descriptor(config);
+   }
 
    if (!result && check_forced_monitor) {
       struct libusb_device_descriptor desc;

@@ -1008,10 +1008,15 @@ void report_libusb_device(
 
       report_libusb_device_descriptor(&desc, dh, d1);
 
-      struct libusb_config_descriptor *config;
-      libusb_get_config_descriptor(dev, 0 /* config_index */, &config);  // returns a pointer
-      report_libusb_config_descriptor(config, dh, d1);
-      libusb_free_config_descriptor(config);
+      struct libusb_config_descriptor *config = NULL;
+      rc = libusb_get_config_descriptor(dev, 0 /* config_index */, &config);  // returns a pointer
+      if (rc < 0) {
+         REPORT_LIBUSB_ERROR_NOEXIT("libusb_get_config_descriptor", rc);
+      }
+      else {
+         report_libusb_config_descriptor(config, dh, d1);
+         libusb_free_config_descriptor(config);
+      }
 
       libusb_close(dh);
    }
