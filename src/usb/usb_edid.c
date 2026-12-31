@@ -297,7 +297,9 @@ get_fallback_hiddev_edid(int fd, struct hiddev_devinfo * dev_info) {
                                   DISPSEL_NONE);
          if (bus_info) {
             DBGMSG("Using EDID for /dev/i2c-%d", bus_info->busno);
-            parsed_edid = bus_info->edid;
+            // copy: bus_info->edid belongs to the I2C bus, while the result
+            // is owned, and eventually freed, by the USB monitor record
+            parsed_edid = create_parsed_edid2(bus_info->edid->bytes, "I2C");
             edid_source = "I2C";
             // STRLCPY(parsed_edid->edid_source, "I2C", EDID_SOURCE_FIELD_SIZE);
             // result = NULL;   // for testing - both i2c and X11 methods work
