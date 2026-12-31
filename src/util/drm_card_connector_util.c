@@ -184,7 +184,8 @@ bool check_video_adapters_list_implements_drm(GPtrArray * adapter_devices) {
  *
  *  @return true if all video adapters have drivers implementing drm, false if not
  *
- *  The degenerate case of no video adapters returns false.
+ *  The degenerate case of no video adapters returns true, since there is
+ *  no adapter whose driver does not implement drm.
  *
  */
 bool check_all_video_adapters_implement_drm() {
