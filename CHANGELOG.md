@@ -412,6 +412,16 @@ minor bug fixes for specific situations.
 - Command **vcpinfo**: option ***--mccs*** was ignored when selecting the
   features in a feature subset, e.g. **vcpinfo scont --mccs 2.2** listed
   features that are not standard continuous in MCCS 2.2.
+- Reporting a USB connected display, e.g. by command **detect**, wrote
+  traced function stack error messages, e.g. "!!! popped traced function
+  ..., expected usb_show_active_display_by_dref", to the terminal and the
+  system log.
+- EIZO USB connected monitor whose EDID is not available over USB:
+  - if the EDID was obtained from X11, a freed EDID could be used, possibly
+    causing a crash.
+  - if the EDID was obtained from the monitor's I<sup>2</sup>C bus, the same
+    EDID was later freed twice.
+  - memory leak when reading the model and serial number report.
 
 ### Shared Library
 
