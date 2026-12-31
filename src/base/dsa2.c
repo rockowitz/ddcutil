@@ -1168,7 +1168,8 @@ void dsa2_report_internal_all(int depth) {
 /** Returns the name of the file in directory $HOME/.cache/ddcutil that stores
  *  dynamic sleep stats
  *
- *  @return fully qualified name of file, NULL if $HOME is not defined
+ *  @return fully qualified name of file, NULL if neither $XDG_CACHE_HOME
+ *          nor $HOME is defined
  *
  *  Caller is responsible for freeing returned value
  */
@@ -1189,8 +1190,10 @@ dsa2_is_from_cache(Results_Table * rtable) {
 /** Saves the current performance statistics in file ddcutil/stats
  *  within the user's XDG cache directory, typically $HOME/.cache.
  *
- *  @retval 0      success
- *  @return -errno if unable to open the stats file for writing
+ *  @retval 0       success
+ *  @retval -ENOENT no cache directory, i.e. neither $XDG_CACHE_HOME nor
+ *                  $HOME is set, e.g. in a system service; nothing is saved
+ *  @return -errno  if unable to open the stats file for writing
  */
 Status_Errno
 dsa2_save_persistent_stats() {
@@ -1200,9 +1203,11 @@ dsa2_save_persistent_stats() {
    int results_tables_ct = 0;
    char * stats_fn = dsa2_stats_cache_file_name();
    if (!stats_fn) {
+      // Not an error: there is no cache directory in which to save the stats
       result = -ENOENT;
       // SEVEREMSG("Unable to determine dynamic sleep cache file name");
-      MSG_W_SYSLOG(DDCA_SYSLOG_ERROR, "Unable to determine dynamic sleep cache file name");
+      DECORATED_SYSLOG(DDCA_SYSLOG_INFO,
+            "Dynamic sleep statistics not saved: neither XDG_CACHE_HOME nor HOME is set");
       goto bye;
    }
    FILE * stats_file = NULL;
@@ -1371,7 +1376,9 @@ cirb_parse_and_add(Circular_Invocation_Result_Buffer * cirb, char * segment) {
 
 /** Load execution statistics from a file.
  *
- *  The file name is determined using XDG rules
+ *  The file name is determined using XDG rules.  As when the file does
+ *  not exist, it is not an error if there is no cache directory, i.e.
+ *  neither $XDG_CACHE_HOME nor $HOME is set, e.g. in a system service.
  *
  *  @return  struct Error_Info if error, NULL if no error
  */
@@ -1382,7 +1389,8 @@ dsa2_restore_persistent_stats() {
    char * stats_fn = dsa2_stats_cache_file_name();
    Error_Info * result = NULL;
    if (!stats_fn) {
-      result = ERRINFO_NEW(-ENOENT, "Unable to determine dynamic sleep stats file name");
+      DBGTRC_NOPREFIX(debug, TRACE_GROUP,
+            "No cache directory, dynamic sleep statistics not restored");
       goto bye1;
    }
 
