@@ -184,7 +184,7 @@ get_eizo_model_sn_by_report(int fd) {
       result->model[8] = '\0';
       rtrim_in_place(result->sn);
       rtrim_in_place(result->model);
-      free(modelsn);
+      buffer_free(modelsn, __func__);
    }
 
    if (loc)
