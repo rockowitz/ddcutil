@@ -53,9 +53,9 @@ static Parsed_Edid * make_edid(const char * mfg_id, const char * model_name,
    Parsed_Edid * edid = calloc(1, sizeof(Parsed_Edid));
    memcpy(edid->marker, EDID_MARKER_NAME, 4);
    memset(edid->bytes, fill_byte, 128);
-   g_strlcpy(edid->mfg_id, mfg_id, sizeof(edid->mfg_id));
-   g_strlcpy(edid->model_name, model_name, sizeof(edid->model_name));
-   g_strlcpy(edid->serial_ascii, serial_ascii, sizeof(edid->serial_ascii));
+   G_STRLCPY(edid->mfg_id, mfg_id, sizeof(edid->mfg_id));
+   G_STRLCPY(edid->model_name, model_name, sizeof(edid->model_name));
+   G_STRLCPY(edid->serial_ascii, serial_ascii, sizeof(edid->serial_ascii));
    return edid;
 }
 

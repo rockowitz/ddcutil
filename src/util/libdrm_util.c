@@ -274,7 +274,7 @@ char * interpret_property_flags(uint32_t flags) {
             ", ");
    int bufsz = strlen(names) + 100;    // in case we need to append
    char * buf = get_thread_dynamic_buffer(&buf_key, &buf_len_key, bufsz);
-   g_strlcpy(buf, names, bufsz);
+   G_STRLCPY(buf, names, bufsz);
    free(names);
 
    uint32_t extended_type = flags & DRM_MODE_PROP_EXTENDED_TYPE;

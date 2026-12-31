@@ -8,7 +8,7 @@
  *  suffix (e.g. RC1) is appended to the version string.
  */
 
-// Copyright (C) 2014-2024 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "config.h"
@@ -44,7 +44,7 @@ const char * get_ddcutil_version_suffix() {
 const char * get_full_ddcutil_version() {
    static char full_ddcutil_version[20] = {0};
    if (full_ddcutil_version[0] == '\0') {
-      g_strlcpy( full_ddcutil_version, VERSION, 20);
+      G_STRLCPY( full_ddcutil_version, VERSION, 20);
       if (strlen(VERSION_VSUFFIX) > 0) {
          g_strlcat(full_ddcutil_version, "-", 20);
          g_strlcat(full_ddcutil_version, VERSION_VSUFFIX, 20);

@@ -612,7 +612,7 @@ char * dpath_short_name_t(DDCA_IO_Path * dpath) {
    switch(dpath->io_mode) {
    case DDCA_IO_I2C:
       if (dpath->path.i2c_busno == 255)
-         g_strlcpy(buf, "NOT SET", 100);
+         G_STRLCPY(buf, "NOT SET", 100);
       else
          g_snprintf(buf, 100, "bus /dev/i2c-%d", dpath->path.i2c_busno);
       break;
@@ -1710,7 +1710,7 @@ char * interpret_dref_flags_t(Dref_Flags flags) {
    char * buf = get_thread_fixed_buffer(&buf_key, 300);
 
    char * buftemp = vnt_interpret_flags(flags, dref_flags_table, false, ", ");
-   g_strlcpy(buf, buftemp, 300);    // n. this is a debug msg, truncation benign
+   G_STRLCPY(buf, buftemp, 300);    // n. this is a debug msg, truncation benign
    free(buftemp);
 
    return buf;

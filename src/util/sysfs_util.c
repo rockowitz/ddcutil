@@ -107,11 +107,11 @@ read_sysfs_attr_w_default_r(
    sprintf(fn, "%s/%s", dirname, attrname);
    char * result = file_get_first_line(fn, verbose);
    if (result) {
-      g_strlcpy(buf, result, bufsz);
+      G_STRLCPY(buf, result, bufsz);
       free(result);
    }
    else {
-      g_strlcpy(buf, default_value, bufsz);
+      G_STRLCPY(buf, default_value, bufsz);
    }
    return buf;
 }
@@ -335,7 +335,7 @@ assemble_sysfs_path2(
    bool debug = false;
    DBGF(debug, "Starting.  bufsz=%d, fn_segment=|%s|", bufsz, fn_segment);
    
-   g_strlcpy(buffer, fn_segment, bufsz-1);
+   G_STRLCPY(buffer, fn_segment, bufsz-1);
    int segment_ct = 1;
    while(true) {
       char * segment = va_arg(ap, char*);

@@ -37,8 +37,8 @@ int main(int argc, char ** argv) {
    // Build the key directly so its model_name matches the table entry verbatim.
    Monitor_Model_Key known;
    memset(&known, 0, sizeof(known));
-   g_strlcpy(known.mfg_id, "XMI", sizeof(known.mfg_id));
-   g_strlcpy(known.model_name, "Mi Monitor", sizeof(known.model_name));
+   G_STRLCPY(known.mfg_id, "XMI", sizeof(known.mfg_id));
+   G_STRLCPY(known.model_name, "Mi Monitor", sizeof(known.model_name));
    known.product_code = 13380;
    known.defined = true;
    CK(get_monitor_quirks(&known) != NULL);

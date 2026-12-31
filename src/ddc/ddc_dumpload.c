@@ -191,16 +191,16 @@ create_dumpload_data_from_g_ptr_array(
                }
             }
             else if (streq(s0, "EDID") || streq(s0, "EDIDSTR")) {
-               g_strlcpy(data->edidstr, s1, sizeof(data->edidstr));
+               G_STRLCPY(data->edidstr, s1, sizeof(data->edidstr));
             }
             else if (streq(s0, "MFG_ID")) {
-               g_strlcpy(data->mfg_id, s1, sizeof(data->mfg_id));
+               G_STRLCPY(data->mfg_id, s1, sizeof(data->mfg_id));
             }
             else if (streq(s0, "MODEL")) {
-               g_strlcpy(data->model, rest, sizeof(data->model));
+               G_STRLCPY(data->model, rest, sizeof(data->model));
             }
             else if (streq(s0, "SN")) {
-               g_strlcpy(data->serial_ascii, rest, sizeof(data->serial_ascii));
+               G_STRLCPY(data->serial_ascii, rest, sizeof(data->serial_ascii));
             }
             else if (streq(s0, "VCP_VERSION")) {
                data->vcp_version = parse_vspec(s1);

@@ -293,7 +293,7 @@ void one_pci_device(
 
    char rpath[PATH_MAX];
    if (!realpath(dir_fn, rpath))
-      g_strlcpy(rpath, "(realpath() failed)", sizeof(rpath));
+      G_STRLCPY(rpath, "(realpath() failed)", sizeof(rpath));
 
    // DBGMSG("dirname=%s, filename=%s, pb1=%s, rpath=%s", dirname, filename, pb1, rpath);
    rpt_nl();

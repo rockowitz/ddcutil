@@ -41,7 +41,7 @@ static int failed = 0;
 // mutable buffers for parse_vspec (takes char*)
 static DDCA_MCCS_Version_Spec parse(const char * s) {
    char buf[32];
-   g_strlcpy(buf, s, sizeof(buf));
+   G_STRLCPY(buf, s, sizeof(buf));
    return parse_vspec(buf);
 }
 

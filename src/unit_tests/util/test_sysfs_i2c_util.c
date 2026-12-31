@@ -48,7 +48,7 @@ int main(int argc, char ** argv) {
       struct dirent * ent;
       while ((ent = readdir(d)) != NULL) {
          if (ent->d_name[0] == '.') continue;
-         g_strlcpy(found, ent->d_name, sizeof(found));
+         G_STRLCPY(found, ent->d_name, sizeof(found));
          break;
       }
       closedir(d);
