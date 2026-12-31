@@ -63,14 +63,8 @@ mmk_undefined_value() {
 Monitor_Model_Key
 mmk_value_from_edid(Parsed_Edid * edid) {
    Monitor_Model_Key result;
-   // memcpy(result.marker, MONITOR_MODEL_KEY_MARKER, 4);
-// /* coverity[OVERRUN] */             (void) g_strlcpy(result.mfg_id, edid->mfg_id, EDID_MFG_ID_FIELD_SIZE);
-// /* coverity[overrun-buffer-val] */  (void) g_strlcpy(result.mfg_id, edid->mfg_id, EDID_MFG_ID_FIELD_SIZE);
-// /* coverity[access_debuf_const] */  (void) g_strlcpy(result.mfg_id, edid->mfg_id, EDID_MFG_ID_FIELD_SIZE);
-
-   // STRLCPY(result.mfg_id, edid->mfg_id, EDID_MFG_ID_FIELD_SIZE);
    memcpy(result.mfg_id, edid->mfg_id, EDID_MFG_ID_FIELD_SIZE);
-   /* coverity[OVERRUN] */ G_STRLCPY(result.model_name, edid->model_name, EDID_MODEL_NAME_FIELD_SIZE);
+   G_STRLCPY(result.model_name, edid->model_name, EDID_MODEL_NAME_FIELD_SIZE);
    FIXUP_MODEL_NAME(result.model_name);
    result.product_code = edid->product_code;
 
