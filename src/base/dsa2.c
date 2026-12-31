@@ -1505,8 +1505,23 @@ dsa2_restore_persistent_stats() {
          }
          else {
             rtable->state = RTABLE_FROM_CACHE;
-            free_results_table(results_tables[busno]);   // duplicate line for the bus, keep the last
-            results_tables[busno] = rtable;
+            Results_Table * existing = results_tables[busno];
+            if (existing) {
+               // Update the existing table in place rather than replace it.
+               // When restoring on redetect, the Per_Display_Data for the bus
+               // (pdd->dsa2_data) still points to it.  Also handles a duplicate
+               // line for the bus in the file: the last one wins.  Keep the
+               // state bits already set, e.g. RTABLE_EDID_VERIFIED.
+               rtable->state |= existing->state;
+               Circular_Invocation_Result_Buffer * old_values = existing->recent_values;
+               *existing = *rtable;
+               rtable->recent_values = old_values;
+               free_results_table(rtable);
+               rtable = existing;
+            }
+            else {
+               results_tables[busno] = rtable;
+            }
             if (debug)
                dbgrpt_results_table(rtable, 1);
          }
