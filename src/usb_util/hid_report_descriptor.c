@@ -878,6 +878,7 @@ Parsed_Hid_Descriptor * parse_hid_report_desc_from_item_list(Hid_Report_Descript
          {
               Cur_Report_Globals* old_globals = cur_globals;
               cur_globals = calloc(1, sizeof(Cur_Report_Globals));
+              *cur_globals = *old_globals;      // Push saves a copy of the current globals
               cur_globals->prev = old_globals;
               break;
          }
