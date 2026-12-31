@@ -881,6 +881,11 @@ static bool check_x37_for_businfo(int fd, I2C_Bus_Info * businfo) {
        DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "/dev/i2c-%d. i2c_detect_x37() returned %s",
              businfo->busno, psc_desc(rc));
 
+       // Unhandled: -EBUSY is treated as x37 unresponsive, so the display is
+       // reported as not supporting DDC/CI rather than as busy.  It arises only
+       // if another driver, e.g. ddcci, holds x37 and I/O uses ioctl I2C_SLAVE
+       // (I2C_IO_STRATEGY_FILEIO).  Unlikely and not seen in any user report,
+       // so not worth the added code.
        if (rc == 0) {
           businfo->flags |= I2C_BUS_ADDR_X37;
           x37_detection_state = X37_Detected;
