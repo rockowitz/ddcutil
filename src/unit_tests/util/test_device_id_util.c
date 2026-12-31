@@ -65,7 +65,8 @@ int main(int argc, char ** argv) {
    // extended id packs page<<16 | id
    CK_STR(devid_usage_code_name_by_extended_id(0x00810007), "ENUM_7");
 
-   // usage page codes above 0xff00 are vendor defined
+   // usage page codes 0xff00..0xffff are vendor defined
+   CK_STR(devid_usage_code_page_name(0xff00), "Vendor-defined");
    CK_STR(devid_usage_code_page_name(0xff01), "Vendor-defined");
    CK_STR(devid_usage_code_page_name(0xffff), "Vendor-defined");
 

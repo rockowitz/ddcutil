@@ -2,7 +2,7 @@
  * Lookup PCI and USB device ids
  */
 
-// Copyright (C) 2014-2023 Sanford Rockowitz <rockowitz@minsoft.com>
+// Copyright (C) 2014-2026 Sanford Rockowitz <rockowitz@minsoft.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 
@@ -925,7 +925,8 @@ Pci_Usb_Id_Names devid_get_usb_names(
  *
  * @param usage_page_code
  *
- * @return page name, NULL if invalid code
+ * @return page name, "Vendor-defined" for a vendor defined page,
+ *         "Reserved" if the code is not found
  *
  * @remark
  * - Is top level field in HUT entry of usb.ids
@@ -943,7 +944,7 @@ char * devid_usage_code_page_name(gushort usage_page_code) {
    // This is incorrect.  It is treating use page code as 1 byte instead of 2.
    // xff is in the reserved range.  It is not a vendor defined page.
    char * result = "Reserved";
-   if (usage_page_code > 0xff00)
+   if (usage_page_code >= 0xff00)
       result = "Vendor-defined";
    else {
       // gushort * args = {usage_page_code};
@@ -965,9 +966,11 @@ char * devid_usage_code_page_name(gushort usage_page_code) {
  * @remark
  * - First and second fields of HUT entry in usb.ids
  * - Corresponds to names_hutus() in names.c
+ * - For usage page 0x81 the name is "ENUM_<id>", returned in a per-thread
+ *   buffer that is valid until the next such call in the same thread
  */
 char * devid_usage_code_id_name(gushort usage_page_code, gushort usage_simple_id) {
-   static char resultbuf[12] = {0};
+   static __thread char resultbuf[12] = {0};   // per thread, for ENUM_n
    bool debug = false;
    if (debug) {
       printf("(%s) usage_page_code=0x%04x, usage_simple_id=0x%04x\n",
@@ -1044,20 +1047,25 @@ char * devid_hid_descriptor_country_code(gushort id) {
 
 /** Initializes the PCI and USB id tables.
  *  If the tables are already initialized, does nothing.
+ *
+ *  The tables are loaded exactly once, even if called concurrently from
+ *  multiple threads.  A thread that calls while another is loading waits
+ *  until loading is complete.
  */
 bool devid_ensure_initialized() {
+   static gsize tables_loaded = 0;
    bool debug = false;
    if (debug)
       printf("(%s) Starting. pci_vendors_mlm=%p, usb_vendors_mlm=%p\n",
              __func__, (void*)pci_vendors_mlm, (void*)usb_vendors_mlm);
-   bool ok = (pci_vendors_mlm && usb_vendors_mlm);
+   bool ok = true;
 
-   if (!ok) {
+   if (g_once_init_enter(&tables_loaded)) {
       if (debug)
          printf("(%s) Loading.\n", __func__);
       load_id_file(ID_TYPE_PCI);
       load_id_file(ID_TYPE_USB);
-      ok = true;
+      g_once_init_leave(&tables_loaded, 1);
       if (ok && debug) {
          // report_device_ids(ID_TYPE_PCI);
          // report_device_ids_mlm(ID_TYPE_PCI);
