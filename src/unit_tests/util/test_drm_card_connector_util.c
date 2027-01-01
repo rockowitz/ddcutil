@@ -5,6 +5,9 @@
  *  Drm_Connector_Identifier, the identifier equality/compare operators, the
  *  connector-name comparison used for natural sorting, and the repr functions.
  *
+ *  check_video_adapters_list_implements_drm() is exercised against mock video
+ *  adapter directories created in a temporary directory.
+ *
  *  The functions that scan /sys (get_sysfs_drm_card_numbers,
  *  check_all_video_adapters_implement_drm) depend on the host's hardware and are
  *  not exercised here.
@@ -115,6 +118,98 @@ static void test_repr(void) {
    free(r);
 }
 
+// Creates a mock /sys video adapter directory.
+//   pci_class   contents of the class attribute, e.g. "0x030000"
+//   card        name of the drm/cardN subdirectory, NULL if the driver created none
+//   connector   name of a card connector subdirectory of drm/cardN, NULL if none
+// Returns the adapter directory name, caller must free.
+static char * make_adapter(const char * root,
+                           const char * name,
+                           const char * pci_class,
+                           const char * card,
+                           const char * connector)
+{
+   char * adapter_dir = g_build_filename(root, name, NULL);
+   g_mkdir_with_parents(adapter_dir, 0700);
+
+   char * class_fn  = g_build_filename(adapter_dir, "class", NULL);
+   char * class_val = g_strdup_printf("%s\n", pci_class);
+   g_file_set_contents(class_fn, class_val, -1, NULL);
+   g_free(class_val);
+   g_free(class_fn);
+
+   if (card) {
+      char * dir = (connector)
+                      ? g_build_filename(adapter_dir, "drm", card, connector, NULL)
+                      : g_build_filename(adapter_dir, "drm", card, NULL);
+      g_mkdir_with_parents(dir, 0700);
+      g_free(dir);
+   }
+   return adapter_dir;
+}
+
+static bool check_adapters(const char * dir1, const char * dir2) {
+   GPtrArray * adapters = g_ptr_array_new();
+   if (dir1)
+      g_ptr_array_add(adapters, (char*) dir1);
+   if (dir2)
+      g_ptr_array_add(adapters, (char*) dir2);
+   bool result = check_video_adapters_list_implements_drm(adapters);
+   g_ptr_array_free(adapters, true);
+   return result;
+}
+
+static void test_check_video_adapters_list(void) {
+   char * root = g_dir_make_tmp("ddcutil_test_adapters_XXXXXX", NULL);
+   CK(root != NULL);
+   if (!root)
+      return;
+
+   // VGA controller with a connector, e.g. an integrated GPU
+   char * vga       = make_adapter(root, "vga",       "0x030000", "card1", "card1-DP-1");
+   // VGA controller whose driver creates no connectors, i.e. does not implement drm
+   char * vga_bare  = make_adapter(root, "vga_bare",  "0x030000", "card2", NULL);
+   // VGA controller with no drm directory at all
+   char * vga_nodrm = make_adapter(root, "vga_nodrm", "0x030000", NULL,    NULL);
+   // 3D controller with a drm card but no connectors, e.g. a render offload only GPU
+   char * gpu3d     = make_adapter(root, "gpu3d",     "0x030200", "card0", NULL);
+   // 3D controller with no drm directory, e.g. no driver bound
+   char * gpu3d_nodrm = make_adapter(root, "gpu3d_nodrm", "0x030200", NULL, NULL);
+   // 3D controller that does have a connector
+   char * gpu3d_conn = make_adapter(root, "gpu3d_conn", "0x030200", "card3", "card3-HDMI-A-1");
+
+   CK(check_adapters(vga, NULL) == true);
+   CK(check_adapters(vga_bare, NULL) == false);
+   CK(check_adapters(vga_nodrm, NULL) == false);
+   CK(check_adapters(vga, vga_bare) == false);
+   CK(check_adapters(vga_bare, vga) == false);
+   CK(check_adapters(gpu3d_conn, NULL) == true);
+
+   // a 3D controller without connectors is ignored, in either order ...
+   CK(check_adapters(gpu3d, vga) == true);
+   CK(check_adapters(vga, gpu3d) == true);
+   CK(check_adapters(gpu3d_nodrm, vga) == true);
+   CK(check_adapters(gpu3d, gpu3d_conn) == true);
+
+   // ... but only if some other adapter has connectors
+   CK(check_adapters(gpu3d, NULL) == false);
+   CK(check_adapters(gpu3d, gpu3d_nodrm) == false);
+   CK(check_adapters(gpu3d, vga_bare) == false);
+   CK(check_adapters(vga_bare, gpu3d) == false);
+
+   char * cmd = g_strdup_printf("rm -rf '%s'", root);
+   if (system(cmd) != 0)
+      printf("Unable to remove %s\n", root);
+   g_free(cmd);
+   g_free(vga);
+   g_free(vga_bare);
+   g_free(vga_nodrm);
+   g_free(gpu3d);
+   g_free(gpu3d_nodrm);
+   g_free(gpu3d_conn);
+   g_free(root);
+}
+
 int main(int argc, char ** argv) {
    setvbuf(stdout, NULL, _IONBF, 0);   // so output survives a crash
 
@@ -123,6 +218,7 @@ int main(int argc, char ** argv) {
    test_parse();
    test_name_cmp();
    test_repr();
+   test_check_video_adapters_list();
 
    printf("\n%s: %d checks, %d passed, %d failed\n",
           (failed == 0) ? "PASS" : "FAIL", total, total - failed, failed);
