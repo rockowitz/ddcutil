@@ -177,8 +177,8 @@ STATIC void dw_process_screen_change_event(
       // never left bs_old_buses_w_edid, this monitor's EDID reading whether it
       // is powered or not, so when it becomes usable there is no set change,
       // no call to dw_hotplug_change_handler() and no event from this path.
-      // If x37 answered at startup but getvcp failed, dw_start_watch_displays()
-      // queued the dref for recheck, which can emit DDCA_EVENT_DDC_ENABLED.
+      // If x37 answered at startup but Get VCP failed, a udev event can
+      // restart rechecks even after the startup retry budget ran out.
       // If x37 did not answer, as on the Samsung above, the dref is still
       // never rechecked and switching the monitor on emits nothing at all.
       if (honor_named_removal && !GET_DREF_BY_BUSNO(event_busno, /*ignore_invalid*/ true)) {
@@ -297,7 +297,8 @@ STATIC void dw_invoke_process_screen_change_event(
       BS256*     bs_old_buses_w_edid_loc,
       GArray* deferred_events,
       GPtrArray* displays_to_recheck,
-      int        event_busno)
+      int        event_busno,
+      bool       retry_unresponsive)
 {
    bool debug = false;
    DBGTRC_STARTING(debug, DDCA_TRC_NONE, "event_busno=%d", event_busno);
@@ -312,8 +313,13 @@ STATIC void dw_invoke_process_screen_change_event(
    DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "locking process_event_mutex");
    g_mutex_lock(&process_event_mutex);
    DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "Processing screen change event");
+   BS256 prior = *bs_old_buses_w_edid_loc;
    dw_process_screen_change_event(bs_old_attached_buses_loc, bs_old_buses_w_edid_loc,
                                deferred_events, displays_to_recheck, event_busno);
+   // HDMI monitors can keep EDID readable while off. A card-wide DRM
+   // event may be the only indication that Get VCP is available again.
+   if (retry_unresponsive)
+      dw_recheck_retained_displays(bs256_and(prior, *bs_old_buses_w_edid_loc));
    if (displays_to_recheck->len > 0) {
       DBGTRC_NOPREFIX(debug, DDCA_TRC_NONE, "handling displays_to_recheck");
       int len = displays_to_recheck->len;
@@ -524,7 +530,8 @@ gpointer dw_watch_display_connections(gpointer data) {
       }
 
       dw_invoke_process_screen_change_event(&bs_old_attached_buses, &bs_old_buses_w_edid,
-            deferred_events, displays_to_recheck, event_busno);
+            deferred_events, displays_to_recheck, event_busno,
+            wdd->watch_mode == Watch_Mode_Udev && (wdd->event_classes & DDCA_EVENT_CLASS_DISPLAY_CONNECTION));
 
       // A scan takes on the order of a second, and after a resume udev keeps
       // emitting device re-registration events for longer than that, so events
